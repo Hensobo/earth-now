@@ -1,5 +1,5 @@
 # Builds the app on every push and pull request, checks the bundle and saves
-# a DMG plus real screenshots of the app windows (English and German) as artifacts.
+# a DMG plus real screenshots of the app windows (English, German and Simplified Chinese) as artifacts.
 #
 # Put "[screenshots]" in a commit message to have the screenshots committed to
 # docs/screenshots/app/ on that branch.
@@ -46,6 +46,7 @@ jobs:
           test -f $APP/Contents/Resources/AppIcon.icns
           test -f $APP/Contents/Resources/web/index.html
           plutil -lint $APP/Contents/Resources/de.lproj/Localizable.strings
+          plutil -lint $APP/Contents/Resources/zh-Hans.lproj/Localizable.strings
 
       - name: Test the DMG like a user would
         run: |
@@ -112,6 +113,7 @@ jobs:
           en-bottom en dark bottom
           en-light en light top
           de-light de light top
+          zh-Hans-light zh-Hans light top
           EOF
           rm -f shots/dmg-desktop.png shots/desktop-en-dark.png shots/desktop-en-bottom.png shots/desktop-de-light.png
           ls -la shots
