@@ -18,6 +18,10 @@
 </p>
 
 <p align="center">
+  <a href="https://www.producthunt.com/products/earth-now"><img src="docs/producthunt-day-4.svg" width="250" height="54" alt="Product Hunt: #4 Product of the Day"></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/Hensobo/earth-now/releases/latest/download/EarthNow.dmg"><b>⬇ Download for Mac</b></a>
   &nbsp;·&nbsp; <a href="https://hensobo.github.io/earth-now/">Website</a>
   &nbsp;·&nbsp; <a href="#first-launch">First launch</a>
