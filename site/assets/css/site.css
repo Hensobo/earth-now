@@ -203,7 +203,7 @@ html.earth-ready .hero__still { opacity: 0; }
 }
 .hero__content {
   position: relative; z-index: 2; height: 100%;
-  display: grid; grid-template-rows: 1fr auto auto; padding-top: 110px; padding-bottom: clamp(24px, 4vh, 44px);
+  display: grid; grid-template-rows: 1fr auto auto auto; padding-top: 110px; padding-bottom: clamp(24px, 4vh, 44px);
 }
 .hero h1 { align-self: end; font-size: var(--t-mega); grid-column: 1 / -1; margin-left: -0.05em; font-weight: var(--wght); }
 .hero h1 .line { display: block; white-space: nowrap; }
@@ -211,27 +211,27 @@ html.earth-ready .hero__still { opacity: 0; }
 .hero__lower { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--g); align-items: end; margin-top: clamp(22px, 4vh, 48px); }
 .hero__lead { grid-column: 1 / span 5; font-size: var(--t-m); line-height: 1.35; color: #d9dae0; max-width: 30ch; }
 .hero__cta { grid-column: 7 / span 6; justify-self: end; display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; }
-.ph-badge { flex-basis: 100%; display: flex; justify-content: flex-end; margin-top: 4px; }
-.ph-badge img { display: block; width: 185px; height: 40px; opacity: .88; transition: opacity .3s; }
-.ph-badge:hover img, .ph-badge:focus-visible img { opacity: 1; }
 .hero__meta {
   display: flex; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap;
   margin-top: clamp(22px, 4vh, 44px); padding-top: 14px; border-top: 1px solid rgba(244, 242, 238, .18); color: #c9cad2;
 }
 .hero__meta b { color: var(--star); font-weight: 500; }
+.ph-award { align-self: end; justify-self: start; display: inline-flex; align-items: center; gap: 8px; margin-bottom: clamp(14px, 2.4vh, 26px); padding: 7px 14px 7px 11px; border: 1px solid rgba(244, 242, 238, .2); border-radius: 999px; background: rgba(5, 7, 12, .45); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font: 500 var(--t-xs)/1.2 var(--f-mono); letter-spacing: .01em; color: #c9cad2; text-decoration: none; transition: border-color .3s, color .3s; }
+.ph-award svg { width: 15px; height: 15px; color: var(--sodium); flex: none; }
+.ph-award b { color: var(--star); font-weight: 500; }
+.ph-award:hover, .ph-award:focus-visible { border-color: rgba(255, 138, 61, .6); color: var(--star); }
 .live-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--sodium); margin-right: 8px; vertical-align: 1px; box-shadow: 0 0 0 4px rgba(255, 138, 61, .22); }
 
 @media (max-width: 760px) {
   .hero { height: 170svh; --tail: .78; --tail-h: 40svh; }
   .hero__still { object-position: 30% 8%; }
   .hero__scrim { background: linear-gradient(0deg, rgba(5, 6, 13, .78) 0%, rgba(5, 6, 13, .82) 14%, rgba(5, 6, 13, .6) 42%, rgba(5, 6, 13, 0) 70%); }
-  .hero__content { grid-template-rows: 1fr auto auto; padding-top: 90px; }
+  .hero__content { grid-template-rows: 1fr auto auto auto; padding-top: 90px; }
   .hero h1 { font-size: clamp(3.4rem, 21vw, 7rem); }
   .hero h1 .line + .line { padding-left: 0; }
   .hero__lower { display: block; margin-top: 18px; }
   .hero__lead { font-size: 1.12rem; max-width: 34ch; }
   .hero__cta { justify-content: flex-start; margin-top: 20px; }
-  .ph-badge { justify-content: flex-start; }
   .hero__meta { margin-top: 20px; }
   .hero__meta .hint { display: none; }
 }
@@ -435,7 +435,7 @@ html.js.motion-ready [data-rise] { visibility: visible; }
 .hero h1 .line > span { display: inline-block; transform-origin: 0 100%; animation: rise 1.5s var(--e-out) both; }
 .hero h1 .line + .line > span { animation-delay: .09s; }
 [data-intro-soft] { animation: soft 1.1s var(--e-out) both; }
-.hero__cta[data-intro-soft] { animation-delay: .5s; } .hero__lead[data-intro-soft] { animation-delay: .42s; } .hero__meta[data-intro-soft] { animation-delay: .6s; }
+.ph-award[data-intro-soft] { animation-delay: .3s; } .hero__cta[data-intro-soft] { animation-delay: .5s; } .hero__lead[data-intro-soft] { animation-delay: .42s; } .hero__meta[data-intro-soft] { animation-delay: .6s; }
 @keyframes rise { from { translate: 0 112%; rotate: 3deg; } }
 @keyframes soft { from { translate: 0 24px; opacity: 0; } }
 
