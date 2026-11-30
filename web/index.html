@@ -473,12 +473,16 @@ function frame() {
   cloudMat.uniforms.drift.value = liveCloudsActive() ? 0 : sec * 0.0002;
 
   if (cfg.hud) {
-    const de = navigator.language.startsWith('de');
+    const lang = navigator.language.toLowerCase();
+    const zh = lang.startsWith('zh');
+    const de = !zh && lang.startsWith('de');
+    const locale = zh ? 'zh-CN' : de ? 'de-DE' : 'en-GB';
     hud.textContent = (cfg.place ? cfg.place + '  ·  ' : '') +
-      date.toLocaleString(de ? 'de-DE' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) +
-      (de ? `  ·  Sonne im Zenit über ${fmtCoord(sun.lat, 'N', 'S')}, ${fmtCoord(sun.lon, 'O', 'W')}`
-          : `  ·  Sun overhead at ${fmtCoord(sun.lat, 'N', 'S')}, ${fmtCoord(sun.lon, 'E', 'W')}`) +
-      (liveCloudsActive() ? (de ? '  ·  Wolken live' : '  ·  Live clouds') : '');
+      date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) +
+      (zh ? `  ·  太阳直射点 ${fmtCoord(sun.lat, 'N', 'S')}, ${fmtCoord(sun.lon, 'E', 'W')}`
+          : de ? `  ·  Sonne im Zenit über ${fmtCoord(sun.lat, 'N', 'S')}, ${fmtCoord(sun.lon, 'O', 'W')}`
+               : `  ·  Sun overhead at ${fmtCoord(sun.lat, 'N', 'S')}, ${fmtCoord(sun.lon, 'E', 'W')}`) +
+      (liveCloudsActive() ? (zh ? '  ·  实时云图' : de ? '  ·  Wolken live' : '  ·  Live clouds') : '');
   }
   renderer.render(scene, camera);
 
