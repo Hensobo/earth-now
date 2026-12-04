@@ -18,6 +18,10 @@
 </p>
 
 <p align="center">
+  <a href="https://www.producthunt.com/products/earth-now"><img src="docs/producthunt-day-4.svg" width="250" height="54" alt="Product Hunt: #4 Product of the Day"></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/Hensobo/earth-now/releases/latest/download/EarthNow.dmg"><b>⬇ Download for Mac</b></a>
   &nbsp;·&nbsp; <a href="https://hensobo.github.io/earth-now/">Website</a>
   &nbsp;·&nbsp; <a href="#first-launch">First launch</a>
@@ -74,7 +78,7 @@ where the big storms are. It's calm, it's real, and it barely touches your batte
   second); covered or sleeping screens pause completely.
 - 🖥️ **Every display, every Space** – below your desktop icons, clicks go straight through.
 - ⚙️ **Menu bar app** with a settings window and live preview, and **Open at Login**.
-- 🇬🇧 🇩🇪 English and German.
+- 🇬🇧 🇩🇪 🇨🇳 English, German and Simplified Chinese.
 
 ## Screenshots
 
@@ -106,6 +110,8 @@ this repository to be notified.
 
 Earth Now is free and isn't registered with Apple's paid developer program (yet), so the first time
 you open it macOS says it *could not verify* the app. You only need to confirm once:
+
+![Confirming the first start on macOS 15: Done, Privacy & Security, Open Anyway](docs/screenshots/first-launch.gif)
 
 1. Open Earth Now. When the warning appears, click **Done**.
 2. Open **System Settings › Privacy & Security** and scroll down to **Security**.

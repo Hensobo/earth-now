@@ -28,7 +28,7 @@ open EarthNow.app
 | Path | What |
 |---|---|
 | `app/main.swift` | The macOS app: desktop windows, menu bar, settings (SwiftUI) |
-| `app/Localization/` | UI translations (`de.lproj/Localizable.strings`) |
+| `app/Localization/` | UI translations (`*.lproj/Localizable.strings`) |
 | `web/index.html` | The Earth renderer (three.js / WebGL shaders, sun position) |
 | `site/` | The website (GitHub Pages) |
 | `design/icon/` | App icon sources and exports |

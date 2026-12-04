@@ -52,13 +52,16 @@ import { ISS } from './iss.js';
 //            motion=iss-chase: Kamera fliegt hinter der ISS her, Horizont voraus
 //            motion=iss-above: Kamera schwebt über der ISS und folgt ihr
 //            motion=earth-moon: Erde und Mond zusammen, aus großer Entfernung (echte Größen und Abstände)
+//   transparent=1  ohne Sterne und Hintergrund (für die Website, die Erde liegt über der Seitenfarbe)
+//   sunoff   im sun-Modus: Kamera so viele Grad östlich des Sonnenpunkts (-90 = Tag/Nacht-Grenze in der Mitte)
+//   dpr      maximale Pixeldichte (0 = automatisch)
 //   time     Startzeitpunkt statt jetzt, ISO 8601, z. B. time=2026-06-21T18:00:00Z (für Tests/Screenshots)
 // ---------------------------------------------------------------------------
 const P = new URLSearchParams(location.search);
 const cfg = {
   body: 'earth', motion: 'orbit', speed: 0.4, lat: 28, lon: 10, place: '',
   zoom: 0.62, pitch: 0, heading: 0, tilt: 18, fov: 30, x: 0, y: 0,
-  fps: 30, hud: false, clouds: 'live', warp: 1, fx: true, aurora3d: false, detail: 'standard', ultraBase: '', iss: true, issPath: true,
+  fps: 30, hud: false, clouds: 'live', warp: 1, fx: true, aurora3d: false, detail: 'standard', ultraBase: '', iss: true, issPath: true, sunoff: -55, dpr: 0,
   ...(window.__initialConfig || {}),
 };
 for (const [k, v] of P) {
@@ -67,9 +70,11 @@ for (const [k, v] of P) {
 }
 
 const DEG = Math.PI / 180;
+const TRANSPARENT = P.get('transparent') === '1';
 const startReal = Date.now();
 const startSim = Date.parse(P.get('time') || window.__startTime || '') || startReal;
-const now = () => capture ? new Date(capture.time) : new Date(startSim + (Date.now() - startReal) * cfg.warp);
+let offsetMs = 0;  // von der Website gesetzt (setTimeOffset), die App nutzt es nicht
+const now = () => capture ? new Date(capture.time) : new Date(startSim + (Date.now() - startReal) * cfg.warp + offsetMs);
 // Capture-only hook for the launch videos (design/launch/capture.mjs). Only active with ?capture=1;
 // the app never sets it. Then nothing renders on its own: each frame is drawn by __captureFrame
 // with an exact simulation time and an exact camera (no smoothing).
@@ -92,10 +97,14 @@ function latLonToVec(lat, lon, out = new THREE.Vector3()) {
 }
 
 // --- Renderer / Szene --------------------------------------------------------
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power', alpha: TRANSPARENT });
+if (TRANSPARENT) {
+  renderer.setClearColor(0x000000, 0);
+  document.documentElement.style.background = document.body.style.background = 'transparent';
+}
 // 1.5-fache Auflösung reicht für die weichen Erdtexturen und spart ~45 % GPU-Arbeit.
 // Im „Flüssig“-Modus (60 fps) volle Retina-Auflösung.
-const applyPixelRatio = () => renderer.setPixelRatio(Math.min(window.devicePixelRatio, cfg.fps >= 60 ? 2 : 1.5));
+const applyPixelRatio = () => renderer.setPixelRatio(Math.min(window.devicePixelRatio, cfg.dpr || (cfg.fps >= 60 ? 2 : 1.5)));
 applyPixelRatio();
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -498,10 +507,12 @@ const atmoMat = new THREE.ShaderMaterial({
       float sunN = dot(normalize(closest), sunDir);
       float lit = smoothstep(-0.2, 0.25, sunN);
       vec3 col = mix(vec3(1.0, 0.42, 0.18), vec3(0.32, 0.6, 1.0), smoothstep(-0.06, 0.18, sunN));
-      gl_FragColor = vec4(col * glow * lit * 1.5, 1.0);
+      vec3 c = col * glow * lit * 1.5;
+      gl_FragColor = vec4(c, ${TRANSPARENT ? 'clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0)' : '1.0'});
       #include <colorspace_fragment>
     }`,
 });
+if (TRANSPARENT) atmoMat.premultipliedAlpha = true;  // additiv: Licht über der Seitenfarbe
 const atmo = new THREE.Mesh(new THREE.SphereGeometry(ATMO, 160, 80), atmoMat);
 scene.add(atmo);
 
@@ -1294,7 +1305,7 @@ function bodySun(date) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  scene.add(new THREE.Points(g, new THREE.PointsMaterial({
+  if (!TRANSPARENT) scene.add(new THREE.Points(g, new THREE.PointsMaterial({
     size: 1.3, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.85,
   })));
 }
@@ -1310,7 +1321,7 @@ const wrap180 = (a) => ((a % 360) + 540) % 360 - 180;
 // Wohin die Kamera schaut. st = bodySun(): Sonne (und Erde) vom Körper aus gesehen.
 function targetLon(st) {
   if (cfg.motion === 'orbit') return cfg.lon + orbitLon;
-  if (cfg.motion === 'sun') return st.sun.lon - 55;
+  if (cfg.motion === 'sun') return st.sun.lon + cfg.sunoff;
   if (cfg.motion === 'earth' && st.earth) return st.earth.lon;
   return cfg.lon;
 }
@@ -1373,6 +1384,14 @@ window.applyConfig = (c) => {
   applyDetail();
   if (shownBody === 'earth' && (cloudsChanged || (liveCloudRes && liveCloudRes !== wantedCloudRes()))) applyCloudMode();
   boostUntil = performance.now() + 1500;
+  requestRender();
+};
+
+// Von der Website aufgerufen: verschiebt die dargestellte Uhrzeit um h Stunden
+// (Scrollen dreht die Beleuchtung weiter). Die App ruft das nicht auf.
+window.setTimeOffset = (h) => {
+  offsetMs = h * 3600000;
+  boostUntil = performance.now() + 600;
   requestRender();
 };
 
@@ -1463,7 +1482,9 @@ function frame() {
   cloudMat.uniforms.drift.value = liveCloudsActive() ? 0 : sec * 0.0002;
 
   if (cfg.hud) {
-    const de = navigator.language.startsWith('de');
+    const lang = navigator.language.toLowerCase();
+    const zh = lang.startsWith('zh');
+    const de = !zh && lang.startsWith('de');
     const body = shownBody === 'earth' ? '' : BODIES[shownBody].name[de ? 'de' : 'en'] +
       (shownBody === 'sun' && sdoState === 'ok' ? (de ? ' (Live-Bild: NASA SDO)' : ' (live image: NASA SDO)') : '') + '  ·  ';
     const dist = st.earthDistance
@@ -1477,12 +1498,12 @@ function frame() {
         (iss.live ? '' : (de ? '  ·  Bahndaten offline' : '  ·  offline orbit data'));
     } else
     hud.textContent = body + (cfg.place && shownBody !== 'sun' ? cfg.place + '  ·  ' : '') +
-      date.toLocaleString(de ? 'de-DE' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) +
-      (shownBody === 'sun' ? '' : de ? `  ·  Sonne im Zenit über ${fmtCoord(sun.lat, 'N', 'S')}, ${fmtCoord(sun.lon, 'O', 'W')}`
+      date.toLocaleString(zh ? 'zh-CN' : de ? 'de-DE' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) +
+      (shownBody === 'sun' ? '' : zh ? `  ·  太阳直射点 ${fmtCoord(sun.lat, 'N', 'S')}, ${fmtCoord(sun.lon, 'E', 'W')}` : de ? `  ·  Sonne im Zenit über ${fmtCoord(sun.lat, 'N', 'S')}, ${fmtCoord(sun.lon, 'O', 'W')}`
           : `  ·  Sun overhead at ${fmtCoord(sun.lat, 'N', 'S')}, ${fmtCoord(sun.lon, 'E', 'W')}`) +
       dist + (litFromEarth < 0.06 ? (de ? `  ·  steht fast genau zwischen Erde und Sonne – wir sehen die Nachtseite (${(litFromEarth * 100).toFixed(1).replace('.', ',')} % beleuchtet)`
                                           : `  ·  almost exactly between Earth and Sun – we see its night side (${(litFromEarth * 100).toFixed(1)} % lit)`) : '') +
-      (liveCloudsActive() ? (de ? '  ·  Wolken live' : '  ·  Live clouds') : '') +
+      (liveCloudsActive() ? (zh ? '  ·  实时云图' : de ? '  ·  Wolken live' : '  ·  Live clouds') : '') +
       (shownBody === 'earth' && cfg.fx && kpLive ? `  ·  ${de ? 'Polarlicht-Aktivität' : 'Aurora activity'} Kp ${kp.toFixed(1)}` : '') +
       (shownBody === 'earth' && cfg.iss ? (updateNextPass(date), passText(date, de)) : '') +
       (eclipse === 'solar' && (shownBody === 'earth' || shownBody === 'moon') ? (de ? '  ·  Sonnenfinsternis im Gange' : '  ·  Solar eclipse in progress') : '') +

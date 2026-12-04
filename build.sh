@@ -51,7 +51,7 @@ cat > $APP/Contents/Info.plist <<PLIST
   <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleLocalizations</key><array><string>en</string><string>de</string></array>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>zh-Hans</string></array>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>LSUIElement</key><true/>
   <key>LSMinimumSystemVersion</key><string>$MIN_MACOS</string>

@@ -2,6 +2,9 @@
 
 Earth Now is built on the work of others. Thank you!
 
+The MIT License in [`LICENSE`](LICENSE) covers the source code of Earth Now. Third-party images, data
+and libraries keep their own licenses, listed below.
+
 ## Images & data
 
 | Content | Source | License / notice |
@@ -27,6 +30,15 @@ and on the website.
 | [three.js](https://threejs.org) (`web/lib/three.module.min.js`) | 0.160.0 | MIT, full text: [`licenses/three.js-LICENSE.txt`](licenses/three.js-LICENSE.txt) |
 | [satellite.js](https://github.com/shashwatak/satellite-js) (`web/lib/satellite.min.js`, SGP4 subset) | 7.1.0 | MIT, full text: [`licenses/satellite.js-LICENSE.txt`](licenses/satellite.js-LICENSE.txt) |
 | three.js GLTFLoader + MeshoptDecoder (`web/lib/gltf.min.js`) | 0.160.0 | MIT (same as three.js) |
+| [GSAP](https://gsap.com) with ScrollTrigger and SplitText (`site/assets/vendor/`, website only) | 3.15.1 | GSAP Standard "no charge" license ([gsap.com/standard-license](https://gsap.com/standard-license)) |
+| [Lenis](https://github.com/darkroomengineering/lenis) (`site/assets/vendor/lenis.min.js`, website only) | 1.3.27 | MIT |
+
+## Fonts (website only)
+
+| Font | Files | License |
+|---|---|---|
+| [Bricolage Grotesque](https://fonts.google.com/specimen/Bricolage+Grotesque) | `site/assets/fonts/bricolage-200_800-normal.woff2` | SIL Open Font License 1.1 |
+| [Geist Mono](https://fonts.google.com/specimen/Geist+Mono) | `site/assets/fonts/geist-mono-500-normal.woff2` | SIL Open Font License 1.1 |
 
 ## Not affiliated
 
