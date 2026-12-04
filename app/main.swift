@@ -1139,6 +1139,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let updates = NSMenuItem(title: L("Check for Updates…"), action: #selector(checkForUpdates), keyEquivalent: "")
         updates.target = self
         m.addItem(updates)
+        let support = NSMenuItem(title: L("Support Earth Now…"), action: #selector(openSupport), keyEquivalent: "")
+        support.target = self
+        m.addItem(support)
         m.addItem(NSMenuItem(title: L("Quit Earth Now"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
@@ -1173,6 +1176,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSWorkspace.shared.open(URL(string: "https://github.com/Hensobo/earth-now/releases/latest")!)
     }
 
+    /// Donations (Ko-fi). Opens the page in the browser; the app itself sends nothing.
+    @objc func openSupport() {
+        NSWorkspace.shared.open(URL(string: "https://ko-fi.com/earthnow")!)
+    }
     @objc func pickView(_ s: NSMenuItem) { Store.shared.applyView(Store.shared.allViews[s.tag]) }
     @objc func pickSide(_ s: NSMenuItem) { Store.shared.earthLeft = s.tag == 1 }
     @objc func pickMotion(_ s: NSMenuItem) { Store.shared.config.motion = Motion.allCases[s.tag] }
