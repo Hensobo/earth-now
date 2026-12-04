@@ -17,6 +17,10 @@ import WebKit
 /// Localized UI string (English source, see app/Localization).
 func L(_ key: String) -> String { NSLocalizedString(key, comment: "") }
 
+/// Version 1.1 is Earth only (auroras, ISS, sharper textures). The Moon, the Sun and the planets
+/// are built but hidden until version 2.0, which turns this on.
+let showsPlanets = false
+
 // MARK: - Configuration (passed to the web page 1:1 as JSON)
 
 enum Motion: String, Codable, CaseIterable, Identifiable {
@@ -449,7 +453,9 @@ final class Store: ObservableObject {
 
     /// Views available for the current planet (the ISS views only exist on Earth)
     var allViews: [ViewPreset] {
-        (ViewPreset.builtins + customViews).filter { !$0.earthOnly || config.currentBody == .earth }
+        (ViewPreset.builtins + customViews).filter {
+            (!$0.earthOnly || config.currentBody == .earth) && (showsPlanets || $0.motion != .earthMoon)
+        }
     }
     /// "Whole Earth" reads oddly on Saturn
     func title(of v: ViewPreset) -> String {
@@ -464,7 +470,12 @@ final class Store: ObservableObject {
                   let v = try? JSONDecoder().decode(T.self, from: data) else { return fallback }
             return v
         }
-        config = load("config", EarthConfig())
+        var loaded = load("config", EarthConfig())
+        if !showsPlanets {
+            if loaded.body != nil { loaded.body = .earth }  // keep nil from version 1 as it is
+            if loaded.motion == .earthMoon || loaded.motion == .fromEarth { loaded.motion = .orbit }
+        }
+        config = loaded
         bodyPlaces = load("bodyPlaces", [:])
         customViews = load("customViews", [])
         recentPlaces = load("recentPlaces", [])
@@ -716,7 +727,7 @@ struct SettingsView: View {
                         .font(.caption).foregroundStyle(.white.opacity(0.6)).padding(10)
                 }
             Form {
-                bodySection
+                if showsPlanets { bodySection }
                 viewSection
                 placeSection
                 cameraSection
@@ -1069,6 +1080,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m.addItem(settings)
         m.addItem(.separator())
 
+        if showsPlanets {
         let bodyItem = NSMenuItem(title: L("Planet") + ": " + store.config.currentBody.title, action: nil, keyEquivalent: "")
         let bodies = NSMenu()
         for (i, b) in Planet.allCases.enumerated() {
@@ -1082,6 +1094,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         bodyItem.submenu = bodies
         m.addItem(bodyItem)
         m.addItem(.separator())
+        }
 
         m.addItem(header(L("View")))
         for (i, v) in store.allViews.enumerated() {

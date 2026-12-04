@@ -207,6 +207,8 @@
       // underneath: one full rotation over the whole page, continents crossing into the night.
       motion: 'sun', sunoff: '-82', lat: '22', lon: String(Math.round(lon)),
       tilt: '18', fps: '60', dpr: wide() ? '1.5' : '1.25', hud: '0', transparent: '1',
+      // Website: no ISS and no auroras (they would fetch NOAA and CelesTrak data from the visitor's browser)
+      iss: '0', fx: '0',
     });
     const c = camMode === 'side' ? sideCam() : heroCam();
     for (const k in c) p.set(k, String(c[k]));

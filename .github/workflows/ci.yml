@@ -49,8 +49,7 @@ jobs:
           test -f $APP/Contents/Resources/AppIcon.icns
           test -f $APP/Contents/Resources/web/index.html
           test -f $APP/Contents/Resources/web/planets.js
-          test -f $APP/Contents/Resources/web/textures/planets/saturn-ring.png
-          test -f $APP/Contents/Resources/web/thumbs/mars.jpg
+          test ! -e $APP/Contents/Resources/web/tests
           test -f $APP/Contents/Resources/web/iss.js
           test -f $APP/Contents/Resources/web/models/iss.glb
           grep -q '^1 25544' $APP/Contents/Resources/web/data/iss.tle
@@ -138,11 +137,7 @@ jobs:
           en-bottom en dark bottom -
           en-light en light top -
           de-light de light top -
-          mars-dark en dark top mars
-          saturn-dark en dark top saturn
           iss-dark en dark top iss-chase
-          sun-dark en dark top sun
-          earthmoon-dark en dark top earth-moon
           earth-bottom en dark bottom -
           zh-Hans-light zh-Hans light top -
           EOF

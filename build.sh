@@ -26,6 +26,12 @@ done
 lipo -create build/EarthNow-* -output $APP/Contents/MacOS/EarthNow
 
 cp -R web $APP/Contents/Resources/web
+rm -rf $APP/Contents/Resources/web/tests   # renderer tests, not needed in the app
+# Version 1.1 hides the Moon, the Sun and the planets (showsPlanets in app/main.swift),
+# so their textures stay out of the app until 2.0.
+if grep -q '^let showsPlanets = false' app/main.swift; then
+  rm -rf $APP/Contents/Resources/web/textures/planets $APP/Contents/Resources/web/thumbs
+fi
 cp -R app/Localization/*.lproj $APP/Contents/Resources/
 
 # App icon (.icns) from the PNG exports in design/icon/png
