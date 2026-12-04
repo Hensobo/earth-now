@@ -160,6 +160,12 @@ site/                 website (GitHub Pages)
 design/               app icon and marketing images
 ```
 
+## Support
+
+Earth Now is a free hobby project. If you enjoy it, you can buy me a coffee on
+[Ko-fi](https://ko-fi.com/earthnow). The first goal is Apple's notarization ($99 a year), so macOS
+no longer warns you the first time you open the app.
+
 ## Contributing
 
 Bug reports, ideas and pull requests are very welcome – see [CONTRIBUTING.md](CONTRIBUTING.md) and
