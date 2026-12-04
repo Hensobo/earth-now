@@ -164,7 +164,11 @@ export class ISS {
     if (this.loading || Date.now() < this.retryAt) return;
     this.loading = true;
     try {
-      const text = await fetch(TLE_URL).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); });
+      // Give up after 10 s (a hanging request must not keep the ISS away), and only accept a real
+      // orbit: when CelesTrak limits requests it answers with a text message instead of a TLE.
+      const text = await fetch(TLE_URL, { signal: AbortSignal.timeout(10000) })
+        .then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); });
+      if (!/^1 25544/m.test(text) || !/^2 25544/m.test(text)) throw new Error('no TLE');
       this.useTLE(text, true);
       this.failures = 0;
       this.retryAt = Date.now() + 12 * 3600 * 1000;
