@@ -716,7 +716,7 @@ const auroraMat = new THREE.ShaderMaterial({
         vec3 q1 = normalize(cross(pole, abs(pole.y) < 0.99 ? vec3(0, 1, 0) : vec3(1, 0, 0)));
         float phi = atan(dot(P, cross(pole, q1)), dot(P, q1));
         vec4 rg = texture2D(ridgeMap, vec2(fract(phi / 6.2831853), north ? 0.25 : 0.75));
-        float mid = rg.r * 0.8727, w = max(rg.g * 0.1745, 0.012);
+        float mid = rg.r, w = max(rg.g, 0.012);
         float ph = phi + time * 0.004;
         float fold = (noise(vec2(ph * 4.0 + time * 0.04, 3.1)) - 0.5) * 0.08
                    + (noise(vec2(ph * 11.0 - time * 0.10, 7.7)) - 0.5) * 0.014;
@@ -764,8 +764,9 @@ ovationTex.needsUpdate = true;
 // 0..50°), G = Breite (0..10°), B = Stärke. Daraus setzt der Shader wenige Bögen an die richtige
 // Stelle, statt viele parallele Bänder über die ganze Fläche zu legen.
 const RIDGE_N = 256;
-const ridgeData = new Uint8Array(RIDGE_N * 2 * 4);
-const ridgeTex = new THREE.DataTexture(ridgeData, RIDGE_N, 2, THREE.RGBAFormat, THREE.UnsignedByteType);
+// Halbe Gleitkommazahlen: 8 Bit (0,2°-Schritte) waren gröber als der Bogen dick ist, er lief in Treppen.
+const ridgeData = new Uint16Array(RIDGE_N * 2 * 4);
+const ridgeTex = new THREE.DataTexture(ridgeData, RIDGE_N, 2, THREE.RGBAFormat, THREE.HalfFloatType);
 ridgeTex.wrapS = THREE.RepeatWrapping; ridgeTex.magFilter = ridgeTex.minFilter = THREE.LinearFilter;
 ridgeTex.needsUpdate = true;
 const AURORA_R0 = 1 + 90 / 6371, AURORA_R1 = 1 + 300 / 6371;
@@ -814,7 +815,7 @@ const earthAuroraMat = new THREE.ShaderMaterial({
       float phi = atan(dot(P, cross(pole, r1)), dot(P, r1));
       vec4 rg = texture2D(ridgeMap, vec2(fract(phi / 6.2831853), north ? 0.25 : 0.75));
       act = visI(rg.b);                                       // Stärke entlang des Ovals, ohne Rasterkanten
-      return vec4(c, phi, rg.r * 0.8727, max(rg.g * 0.1745, 0.012));
+      return vec4(c, phi, rg.r, max(rg.g, 0.012));
     }
     // Grobe Helligkeit ohne Feinstruktur (zum Überspringen leerer Strecken)
     float roughAt(vec3 P) {
@@ -844,9 +845,16 @@ const earthAuroraMat = new THREE.ShaderMaterial({
       }
       return p;
     }
+    vec2 curtainAt(float c, float phi0, float mid, float w, float act);
+    // Einmal rund um den Pol stoßen Anfang und Ende der Muster aneinander: dort weich überblenden
     vec2 curtain(vec3 P, float ov) {
       float act; vec4 o = ovalAt(P, act);
-      float c = o.x, phi0 = o.y, mid = o.z, w = o.w;
+      vec2 a = curtainAt(o.x, o.y, o.z, o.w, act);
+      float edge = smoothstep(2.84, 3.1416, abs(o.y));
+      if (edge > 0.0) a = mix(a, curtainAt(o.x, o.y - sign(o.y) * 6.2831853, o.z, o.w, act), 0.5 * edge);
+      return a;
+    }
+    vec2 curtainAt(float c, float phi0, float mid, float w, float act) {
       vec2 sw = swirl(vec2(phi0 * 0.35, c - mid), w);
       float phi = sw.x / 0.35;
       c = sw.y + mid;
@@ -875,13 +883,13 @@ const earthAuroraMat = new THREE.ShaderMaterial({
       // glatter Schein über das Oval, äquatorwärts etwas breiter
       // Schein nicht gleichmäßig: weiche, breite Bänder (~0,7 Ovalbreiten Abstand), die sich unabhängig
       // vom Hauptbogen biegen und stückweise abreißen; dazwischen nur ein Hauch.
-      float env = exp(-pow((x - 0.3 * w) / (1.4 * w), 2.0));
-      float bf = (noise(vec2(ph * 5.0 + time * 0.03, 2.2)) - 0.5) * 0.10
-               + (noise(vec2(ph * 13.0 - time * 0.05, 4.4)) - 0.5) * 0.015;
+      float env = exp(-pow((x - 0.3 * w) / (1.0 * w), 2.0));
+      float bf = (noise(vec2(ph * 5.0 + time * 0.03, 2.2)) - 0.5) * 0.04
+               + (noise(vec2(ph * 13.0 - time * 0.05, 4.4)) - 0.5) * 0.006;
       float bk = (x + bf) / (0.7 * w);
       float stripe = pow(0.5 + 0.5 * cos(6.2831853 * bk), 3.0);
       float gate = smoothstep(0.3, 0.7, noise(vec2(ph * 6.0 + floor(bk + 0.5) * 3.7, time * 0.02 + floor(bk + 0.5))));
-      float diffuse = env * (0.12 + 1.5 * stripe * gate);
+      float diffuse = env * (0.2 + 1.0 * stripe * gate);
       float ray = pow(noise(vec2(phi * 300.0 + fold * 600.0, time * 1.2)), 2.0) * smoothstep(0.7, 1.3, k1);
       float onArc = min(1.0, a1 + a2);
       return vec2(act * (arcs * (0.6 + 0.6 * ray) * 3.2 + glowArc + diffuse * 0.09), ray * onArc);
@@ -990,10 +998,11 @@ function computeRidge(getValue) {
         sw += wgt; sm += wgt * mid[k]; sd += wgt * wid[k]; sp += g * pk[k]; sg += g;
       }
       const o = (row * RIDGE_N + i) * 4;
-      ridgeData[o] = Math.round(Math.min(1, sm / sw / 50) * 255);
-      ridgeData[o + 1] = Math.round(Math.min(1, sd / sw / 10) * 255);
-      ridgeData[o + 2] = Math.round(Math.min(1, sp / sg / 100) * 255);
-      ridgeData[o + 3] = 255;
+      const h = THREE.DataUtils.toHalfFloat;
+      ridgeData[o] = h(sm / sw * DEG);                         // Mitte (rad)
+      ridgeData[o + 1] = h(Math.min(10, sd / sw) * DEG);       // Breite (rad)
+      ridgeData[o + 2] = h(Math.min(1, sp / sg / 100));        // Stärke 0..1
+      ridgeData[o + 3] = h(1);
     }
   });
   ridgeTex.needsUpdate = true;
