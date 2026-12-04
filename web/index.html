@@ -792,7 +792,7 @@ const earthAuroraMat = new THREE.ShaderMaterial({
     // Die Bögen folgen den magnetischen Breitenkreisen, falten sich und reißen ab; leichte Strahlen.
     // Wie auf ISS- und Satellitenbildern: kein gleichmäßiger Nebel, sondern scharfe, gewundene Bögen
     // mit dunklen Lücken, hellen Knoten, die kommen und gehen, und Strahlen nach oben (x = Bogen,
-    // y = Strahl 0..1 für die Höhe); dazu nur ein schwacher, fleckiger Schein dicht an den Bögen.
+    // y = Strahl 0..1 für die Höhe); dazu nur ein schwacher Schein dicht an den Bögen.
     vec2 curtain(vec3 P, float ov) {
       vec3 pole = dot(P, poleN) > 0.0 ? poleN : poleS;
       float c = acos(clamp(dot(P, pole), -1.0, 1.0));
@@ -813,8 +813,9 @@ const earthAuroraMat = new THREE.ShaderMaterial({
       float knots = 0.35 + 1.3 * pow(noise(vec2(ph * 22.0 + floor(k) * 3.0 - time * 0.25, time * 0.4 + floor(k))), 2.0);
       float ray = pow(noise(vec2(phi * 300.0 + fold * 600.0, time * 1.2)), 2.0) * smoothstep(0.6, 1.3, knots);
       float arc = (sheet * (0.6 + 0.6 * ray) * knots * 2.8 + halo * 0.12) * alive * ridge;
-      float patchy = smoothstep(0.62, 0.95, noise(vec2(ph * 7.0 + time * 0.02, c * 30.0))) * 0.05;
-      return vec2(arc + patchy, ray * alive * ridge);
+      // Kein Schein abseits der Bögen: von oben gesehen summiert er sich über die ganze Höhe
+      // zu grünen Nebelflecken.
+      return vec2(arc, ray * alive * ridge);
     }
     void main() {
       vec3 ro = camPos, rd = normalize(vPos - camPos);
