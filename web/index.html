@@ -718,7 +718,7 @@ const auroraMat = new THREE.ShaderMaterial({
         vec4 rg = texture2D(ridgeMap, vec2(fract(phi / 6.2831853), north ? 0.25 : 0.75));
         float mid = rg.r * 0.8727, w = max(rg.g * 0.1745, 0.012);
         float ph = phi + time * 0.004;
-        float fold = (noise(vec2(ph * 3.0 + time * 0.04, 3.1)) - 0.5) * 0.05
+        float fold = (noise(vec2(ph * 4.0 + time * 0.04, 3.1)) - 0.5) * 0.08
                    + (noise(vec2(ph * 11.0 - time * 0.10, 7.7)) - 0.5) * 0.014;
         float x = c + fold - mid;
         // ein heller, gefalteter Hauptbogen, stückweise ein zweiter polwärts, dazu ein glatter Schein
@@ -822,9 +822,34 @@ const earthAuroraMat = new THREE.ShaderMaterial({
       float x = (o.x - o.z) / o.w;
       return act * exp(-x * x / 9.0);
     }
+    float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+    // Wirbel entlang des Ovals: drehen die Umgebung um einen Punkt, nahe der Mitte stärker. So rollt
+    // sich der Bogen zu Schleifen und Spiralen auf (wie auf den ISS-Videos), statt nur zu wellen.
+    // p.x = entlang des Ovals, p.y = quer dazu (rad).
+    vec2 swirl(vec2 p, float w) {
+      const float L = 0.09;                                   // ein möglicher Wirbel je ~570 km
+      float cell = floor(p.x / L);
+      for (int k = -1; k <= 1; k++) {
+        float id = cell + float(k);
+        float on = smoothstep(0.5, 0.75, noise(vec2(id * 1.37, time * 0.008)));
+        if (on <= 0.0) continue;
+        vec2 cen = vec2((id + 0.25 + 0.5 * h1(id)) * L, -0.25 * w + (h1(id + 7.0) - 0.5) * 0.8 * w);
+        float R = L * (0.25 + 0.25 * h1(id + 3.0));
+        float sgn = h1(id + 5.0) > 0.5 ? 1.0 : -1.0;
+        float a = sgn * (2.5 + 4.5 * h1(id + 9.0)) * on;
+        vec2 d = p - cen;
+        a *= exp(-dot(d, d) / (R * R));
+        float ca = cos(a), sa = sin(a);
+        p = cen + vec2(ca * d.x - sa * d.y, sa * d.x + ca * d.y);
+      }
+      return p;
+    }
     vec2 curtain(vec3 P, float ov) {
       float act; vec4 o = ovalAt(P, act);
-      float c = o.x, phi = o.y, mid = o.z, w = o.w;
+      float c = o.x, phi0 = o.y, mid = o.z, w = o.w;
+      vec2 sw = swirl(vec2(phi0 * 0.35, c - mid), w);
+      float phi = sw.x / 0.35;
+      c = sw.y + mid;
       float ph = phi + time * 0.004;
       // große S-Falten, stellenweise kräftige Schleifen und Wirbel, darauf kleinere Wellen
       float curl = smoothstep(0.45, 0.85, noise(vec2(ph * 1.6 + 4.0, time * 0.012)));
