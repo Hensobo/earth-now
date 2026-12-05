@@ -769,60 +769,20 @@ const ridgeData = new Uint16Array(RIDGE_N * 2 * 4);
 const ridgeTex = new THREE.DataTexture(ridgeData, RIDGE_N, 2, THREE.RGBAFormat, THREE.HalfFloatType);
 ridgeTex.wrapS = THREE.RepeatWrapping; ridgeTex.magFilter = ridgeTex.minFilter = THREE.LinearFilter;
 ridgeTex.needsUpdate = true;
-const AURORA_R0 = 1 + 90 / 6371, AURORA_R1 = 1 + 300 / 6371;
-const earthAuroraMat = new THREE.ShaderMaterial({
-  uniforms: {
-    ovMap: { value: ovationTex }, ridgeMap: { value: ridgeTex }, ovMax: { value: 0.1 }, sunDir: { value: sunDir }, camPos: { value: camera.position }, time: { value: 0 },
-    poleN: { value: new THREE.Vector3(0, 1, 0) }, poleS: { value: new THREE.Vector3(0, -1, 0) }, strength: { value: 1 },
-    steps: { value: 56 },   // Abtastschritte: 96 mit „Maximale Qualität“, sonst 56 (schont ältere Macs)
-  },
-  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  vertexShader: /* glsl */`
-    varying vec3 vPos;
-    void main() { vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: /* glsl */`
-    uniform sampler2D ovMap, ridgeMap; uniform vec3 sunDir, camPos, poleN, poleS; uniform float time, strength, steps, ovMax;
-    varying vec3 vPos;
-    const float R0 = ${AURORA_R0.toFixed(6)}, R1 = ${AURORA_R1.toFixed(6)}, KM = 6371.0;
+// Muster der Polarlichter (Bögen, Wirbel, Bänder) in Oval-Koordinaten. Wird nicht mehr für jeden
+// Abtastpunkt des 3D-Vorhangs neu gerechnet (56–96 Mal pro Bildpunkt, das ließ die GPU pfeifen),
+// sondern etwa 15 Mal pro Sekunde in eine Textur: Spalten = magnetische Länge, Zeilen = Abstand zur
+// Ovalmitte (±XR), obere Hälfte Nord, untere Süd. Der Vorhang liest dort nur noch ab.
+const AURORA_MAP_W = 2048, AURORA_MAP_ROWS = 768, AURORA_XR = 0.18;
+const AURORA_RES = +(P.get('aurorares') || 0.5);   // Abtastungen je CSS-Punkt (je Achse) für den 3D-Vorhang: weich genug für halbe Auflösung
+const AURORA_GLSL = /* glsl */`
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float noise(vec2 p) {
       vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
     }
-    vec2 sphere(vec3 ro, vec3 rd, float r) {
-      float b = dot(ro, rd), c = dot(ro, ro) - r * r, h = b * b - c;
-      if (h < 0.0) return vec2(-1.0);
-      h = sqrt(h); return vec2(-b - h, -b + h);
-    }
-    // OVATION-Wahrscheinlichkeit (0..1) an einer Richtung P (Längengrad 0..359 Ost, Breite -90..90)
-    float ovAt(vec3 P) {
-      float lat = asin(clamp(P.y, -1.0, 1.0)), lon = atan(-P.z, P.x);
-      return texture2D(ovMap, vec2(fract(lon / 6.2831853), (lat / 3.1415927 + 0.5) * (180.0 / 181.0) + 0.5 / 181.0)).r;
-    }
-    float dark(vec3 P) { return 1.0 - smoothstep(-0.24, 0.06, dot(P, sunDir)); }
-    // Sichtbarkeit aus der OVATION-Wahrscheinlichkeit: ab ~10 % möglich, ab ~50 % kräftig
     float visI(float ov) { return smoothstep(0.04, 0.45, ov); }
-    // Wie auf Fotos von der ISS: ein heller, gefalteter Hauptbogen entlang des Ovals, manchmal ein
-    // zweiter weiter polwärts und ein schwacher äquatorwärts; dazwischen ein glatter, grüner Schein,
-    // der dem Oval folgt (keine Flecken). x = Dichte, y = Strahlen 0..1 (wie hoch es hinaufreicht).
     float arcLine(float x, float th) { return exp(-x * x / (th * th)); }
-    // Pol-Achsen und Oval an P: x = Kolatitude, y = magn. Länge, z = Mitte, w = Breite (rad)
-    vec4 ovalAt(vec3 P, out float act) {
-      bool north = dot(P, poleN) > 0.0;
-      vec3 pole = north ? poleN : poleS;
-      float c = acos(clamp(dot(P, pole), -1.0, 1.0));
-      vec3 r1 = normalize(cross(pole, abs(pole.y) < 0.99 ? vec3(0, 1, 0) : vec3(1, 0, 0)));
-      float phi = atan(dot(P, cross(pole, r1)), dot(P, r1));
-      vec4 rg = texture2D(ridgeMap, vec2(fract(phi / 6.2831853), north ? 0.25 : 0.75));
-      act = visI(rg.b);                                       // Stärke entlang des Ovals, ohne Rasterkanten
-      return vec4(c, phi, rg.r, max(rg.g, 0.012));
-    }
-    // Grobe Helligkeit ohne Feinstruktur (zum Überspringen leerer Strecken)
-    float roughAt(vec3 P) {
-      float act; vec4 o = ovalAt(P, act);
-      float x = (o.x - o.z) / o.w;
-      return act * exp(-x * x / 9.0);
-    }
     float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
     // Wirbel entlang des Ovals: drehen die Umgebung um einen Punkt, nahe der Mitte stärker. So rollt
     // sich der Bogen zu Schleifen und Spiralen auf (wie auf den ISS-Videos), statt nur zu wellen.
@@ -844,15 +804,6 @@ const earthAuroraMat = new THREE.ShaderMaterial({
         p = cen + vec2(ca * d.x - sa * d.y, sa * d.x + ca * d.y);
       }
       return p;
-    }
-    vec2 curtainAt(float c, float phi0, float mid, float w, float act);
-    // Einmal rund um den Pol stoßen Anfang und Ende der Muster aneinander: dort weich überblenden
-    vec2 curtain(vec3 P, float ov) {
-      float act; vec4 o = ovalAt(P, act);
-      vec2 a = curtainAt(o.x, o.y, o.z, o.w, act);
-      float edge = smoothstep(2.84, 3.1416, abs(o.y));
-      if (edge > 0.0) a = mix(a, curtainAt(o.x, o.y - sign(o.y) * 6.2831853, o.z, o.w, act), 0.5 * edge);
-      return a;
     }
     vec2 curtainAt(float c, float phi0, float mid, float w, float act) {
       vec2 sw = swirl(vec2(phi0 * 0.35, c - mid), w);
@@ -894,6 +845,62 @@ const earthAuroraMat = new THREE.ShaderMaterial({
       float onArc = min(1.0, a1 + a2);
       return vec2(act * (arcs * (0.6 + 0.6 * ray) * 3.2 + glowArc + diffuse * 0.09), ray * onArc);
     }
+`;
+const AURORA_R0 = 1 + 90 / 6371, AURORA_R1 = 1 + 300 / 6371;
+const earthAuroraMat = new THREE.ShaderMaterial({
+  uniforms: {
+    ovMap: { value: ovationTex }, ridgeMap: { value: ridgeTex }, ovMax: { value: 0.1 }, sunDir: { value: sunDir }, camPos: { value: camera.position }, time: { value: 0 },
+    poleN: { value: new THREE.Vector3(0, 1, 0) }, poleS: { value: new THREE.Vector3(0, -1, 0) }, strength: { value: 1 },
+    auroraTex: { value: null }, mapScale: { value: 1 },
+    steps: { value: 56 },   // Abtastschritte: 96 mit „Maximale Qualität“, sonst 56 (schont ältere Macs)
+  },
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: /* glsl */`
+    varying vec3 vPos;
+    void main() { vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */`
+    uniform sampler2D ovMap, ridgeMap, auroraTex; uniform vec3 sunDir, camPos, poleN, poleS; uniform float time, strength, steps, ovMax, mapScale;
+    varying vec3 vPos;
+    const float XR = ${AURORA_XR.toFixed(3)}, MAP_ROWS = ${AURORA_MAP_ROWS.toFixed(1)};
+    float visI(float ov) { return smoothstep(0.04, 0.45, ov); }
+    const float R0 = ${AURORA_R0.toFixed(6)}, R1 = ${AURORA_R1.toFixed(6)}, KM = 6371.0;
+    vec2 sphere(vec3 ro, vec3 rd, float r) {
+      float b = dot(ro, rd), c = dot(ro, ro) - r * r, h = b * b - c;
+      if (h < 0.0) return vec2(-1.0);
+      h = sqrt(h); return vec2(-b - h, -b + h);
+    }
+    // OVATION-Wahrscheinlichkeit (0..1) an einer Richtung P (Längengrad 0..359 Ost, Breite -90..90)
+    float ovAt(vec3 P) {
+      float lat = asin(clamp(P.y, -1.0, 1.0)), lon = atan(-P.z, P.x);
+      return texture2D(ovMap, vec2(fract(lon / 6.2831853), (lat / 3.1415927 + 0.5) * (180.0 / 181.0) + 0.5 / 181.0)).r;
+    }
+    float dark(vec3 P) { return 1.0 - smoothstep(-0.24, 0.06, dot(P, sunDir)); }
+    // Sichtbarkeit aus der OVATION-Wahrscheinlichkeit: ab ~10 % möglich, ab ~50 % kräftig (visI)
+    // Wie auf Fotos von der ISS: ein heller, gefalteter Hauptbogen entlang des Ovals, manchmal ein
+    // zweiter weiter polwärts und ein schwacher äquatorwärts; dazwischen ein glatter, grüner Schein,
+    // der dem Oval folgt (keine Flecken). x = Dichte, y = Strahlen 0..1 (wie hoch es hinaufreicht).
+    // Pol-Achsen und Oval an P: x = Kolatitude, y = magn. Länge, z = Mitte, w = Breite (rad)
+    vec4 ovalAt(vec3 P, out float act) {
+      bool north = dot(P, poleN) > 0.0;
+      vec3 pole = north ? poleN : poleS;
+      float c = acos(clamp(dot(P, pole), -1.0, 1.0));
+      vec3 r1 = normalize(cross(pole, abs(pole.y) < 0.99 ? vec3(0, 1, 0) : vec3(1, 0, 0)));
+      float phi = atan(dot(P, cross(pole, r1)), dot(P, r1));
+      vec4 rg = texture2D(ridgeMap, vec2(fract(phi / 6.2831853), north ? 0.25 : 0.75));
+      act = visI(rg.b);                                       // Stärke entlang des Ovals, ohne Rasterkanten
+      return vec4(c, phi, rg.r, max(rg.g, 0.012));
+    }
+    // Grobe Helligkeit ohne Feinstruktur (zum Überspringen leerer Strecken)
+    float roughAt(vec3 P) {
+      float act; vec4 o = ovalAt(P, act);
+      float x = (o.x - o.z) / o.w;
+      return act * exp(-x * x / 9.0);
+    }
+    // Muster aus der vorberechneten Textur: x = Abstand zur Ovalmitte (rad)
+    vec2 auroraMap(float phi, float x, bool north) {
+      float vr = clamp(x / XR * 0.5 + 0.5, 0.5 / MAP_ROWS, 1.0 - 0.5 / MAP_ROWS);
+      return texture2D(auroraTex, vec2(fract(phi / 6.2831853), (vr + (north ? 0.0 : 1.0)) * 0.5)).rg / mapScale;
+    }
     void main() {
       vec3 ro = camPos, rd = normalize(vPos - camPos);
       vec2 outer = sphere(ro, rd, R1);
@@ -923,10 +930,13 @@ const earthAuroraMat = new THREE.ShaderMaterial({
         vec3 P = X / r;
         float dk = dark(P);
         if (dk <= 0.0) continue;
-        float I = roughAt(P) * dk;
+        float act; vec4 o = ovalAt(P, act);
+        float x = o.x - o.z, xw = x / o.w;
+        if (abs(x) > XR) continue;
+        float I = act * exp(-xw * xw / 9.0) * dk;
         if (I < 0.002) continue;
         float h = (r - 1.0) * KM;
-        vec2 cr = curtain(P, 0.0);
+        vec2 cr = auroraMap(o.y, x, dot(P, poleN) > 0.0);
         // Grün (557,7 nm) mit scharfer Unterkante bei ~100 km; in Strahlen reicht es höher hinauf,
         // darüber federartiges Rot (630 nm); bei Stürmen ein violetter Saum unten
         float green = smoothstep(94.0, 104.0, h) * exp(-max(h - 104.0, 0.0) / (22.0 + 70.0 * cr.y));
@@ -940,8 +950,90 @@ const earthAuroraMat = new THREE.ShaderMaterial({
       #include <colorspace_fragment>
     }`,
 });
+const auroraMapHalf = renderer.capabilities.isWebGL2 &&
+  (renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
+const auroraMapRT = new THREE.WebGLRenderTarget(AURORA_MAP_W, AURORA_MAP_ROWS * 2, {
+  type: auroraMapHalf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: false,
+  minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, generateMipmaps: false,
+});
+const auroraMapMat = new THREE.ShaderMaterial({
+  uniforms: { ridgeMap: { value: ridgeTex }, time: { value: 0 }, mapScale: { value: auroraMapHalf ? 1 : 0.125 } },
+  depthTest: false, depthWrite: false,
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: /* glsl */`
+    uniform sampler2D ridgeMap; uniform float time, mapScale;
+    varying vec2 vUv;
+    ${AURORA_GLSL}
+    void main() {
+      bool north = vUv.y < 0.5;
+      float v = fract(vUv.y * 2.0);
+      float phi = vUv.x * 6.2831853;
+      if (phi > 3.1415927) phi -= 6.2831853;
+      vec4 rg = texture2D(ridgeMap, vec2(vUv.x, north ? 0.25 : 0.75));
+      float mid = rg.r, w = max(rg.g, 0.012), act = visI(rg.b);
+      float c = mid + (v * 2.0 - 1.0) * ${AURORA_XR.toFixed(3)};
+      vec2 a = curtainAt(c, phi, mid, w, act);
+      // einmal rund um den Pol stoßen Anfang und Ende der Muster aneinander: dort weich überblenden
+      float edge = smoothstep(2.84, 3.1416, abs(phi));
+      if (edge > 0.0) a = mix(a, curtainAt(c, phi - sign(phi) * 6.2831853, mid, w, act), 0.5 * edge);
+      gl_FragColor = vec4(a * mapScale, 0.0, 1.0);
+    }`,
+});
+const auroraMapScene = new THREE.Scene(), auroraMapCam = new THREE.Camera();
+auroraMapScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), auroraMapMat));
+let auroraMapAt = -1;
+function updateAuroraMap(sec) {   // ~15 Mal pro Sekunde genügt: das Muster bewegt sich langsam
+  if (auroraMapAt >= 0 && sec - auroraMapAt < 1 / 15 && sec >= auroraMapAt) return;
+  auroraMapAt = sec;
+  auroraMapMat.uniforms.time.value = sec;
+  const prev = renderer.getRenderTarget();
+  renderer.setRenderTarget(auroraMapRT);
+  renderer.render(auroraMapScene, auroraMapCam);
+  renderer.setRenderTarget(prev);
+}
+earthAuroraMat.uniforms.auroraTex.value = auroraMapRT.texture;
+earthAuroraMat.uniforms.mapScale.value = auroraMapMat.uniforms.mapScale.value;
 const earthAurora = new THREE.Mesh(new THREE.SphereGeometry(AURORA_R1 + 0.0005, 160, 80), earthAuroraMat);
-earthAurora.visible = false; scene.add(earthAurora);
+earthAurora.visible = false;
+// Der Vorhang wird in eigener Szene mit wenigen Abtastungen pro Bildschirmpunkt
+// gezeichnet (halbe Auflösung je Achse, AURORA_RES) und danach additiv darübergelegt: auf Retina 1/16 der Abtastungen.
+const auroraScene = new THREE.Scene(); auroraScene.add(earthAurora);
+const auroraRT = new THREE.WebGLRenderTarget(1, 1, {
+  type: auroraMapHalf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: false,
+  minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false,
+});
+const auroraCompMat = new THREE.ShaderMaterial({
+  uniforms: { tex: { value: auroraRT.texture } },
+  transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tex; varying vec2 vUv;
+    void main() {
+      vec3 c = texture2D(tex, vUv).rgb;
+      if (max(c.r, max(c.g, c.b)) < 0.00015) discard;
+      gl_FragColor = vec4(c, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
+const auroraCompScene = new THREE.Scene();
+auroraCompScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), auroraCompMat));
+function renderAurora3d() {
+  const w = Math.max(1, Math.round(innerWidth * AURORA_RES)), h = Math.max(1, Math.round(innerHeight * AURORA_RES));
+  if (auroraRT.width !== w || auroraRT.height !== h) auroraRT.setSize(w, h);
+  const prevColor = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha();
+  renderer.setRenderTarget(auroraRT);
+  renderer.setClearColor(0x000000, 0); renderer.clear(true, false, false);
+  renderer.render(auroraScene, camera);
+  renderer.setRenderTarget(null);
+  renderer.setClearColor(prevColor, prevAlpha);
+  renderer.autoClear = false;
+  renderer.render(auroraCompScene, auroraMapCam);
+  renderer.autoClear = true;
+}
 
 // OVATION laden: [Länge, Breite, Wahrscheinlichkeit in %] für ein 360×181-Raster
 let ovationLive = false, ovationLoading = false, ovationRetryAt = 0, ovationFailures = 0, ovationTime = '';
@@ -1006,6 +1098,7 @@ function computeRidge(getValue) {
     }
   });
   ridgeTex.needsUpdate = true;
+  auroraMapAt = -1;
 }
 function loadOvation() {
   if (!cfg.fx || shownBody !== 'earth' || ovationLoading || Date.now() < ovationRetryAt || P.has('kp')) return;
@@ -1604,6 +1697,7 @@ function frame() {
   }
   auroraLayers.forEach((l) => { l.material.uniforms.time.value = sec; });
   earthAuroraMat.uniforms.time.value = sec;
+  if (earthAurora.visible) updateAuroraMap(sec);
   if (sunMesh.visible) { sunMesh.quaternion.copy(camera.quaternion); sunMat.uniforms.time.value = sec; }
   planetMat.uniforms.flowTime.value = sec / 24;  // eine Strömungsphase dauert 24 s
   // Statische Wolken driften leicht, Live-Wolken bleiben geografisch korrekt
@@ -1641,6 +1735,7 @@ function frame() {
         : '');
   }
   renderer.render(scene, camera);
+  if (earthAurora.visible) renderAurora3d();
   if (issMode()) {
     iss.camera.near = issScale > 1 ? 5 : 0.5; iss.camera.far = issScale > 1 ? 2e4 : 2e4; iss.camera.updateProjectionMatrix();
     renderer.autoClear = false;
