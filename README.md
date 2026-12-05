@@ -5,7 +5,7 @@
 <h1 align="center">Earth Now</h1>
 
 <p align="center">
-  <b>The real Earth – and every planet and the ISS – right now, as your Mac's desktop.</b><br>
+  <b>The real Earth, right now, as your Mac's desktop.</b><br>
   Real sunlight and night, glowing cities, live clouds, auroras and the space station passing by.
 </p>
 
@@ -35,33 +35,22 @@ sun rises and sets in the right places, cities light up as night falls, and the 
 hours old. Glance at it between two emails and you'll know where it's morning, where it's night, and
 where the big storms are. It's calm, it's real, and it barely touches your battery.
 
-<p align="center"><img src="docs/screenshots/planets-lineup.jpg" alt="Mercury, Venus, Earth, Moon, Mars, Jupiter, Saturn, Uranus and Neptune" width="100%"></p>
+## New in 1.1
 
-## New in 2.0 – beyond Earth
-
-- 🪐 **Every planet and the Moon** – Mercury to Neptune, each lit by the real Sun right now
-  (JPL orbital elements, IAU rotation models). Saturn's rings cast real shadows.
-- 🌒 **As Seen from Earth** – the Moon's real phase tonight with a faint earthshine, Venus as a
-  crescent when it passes between us and the Sun.
-- ☀️ **The Sun** – with today's image from NASA's Solar Dynamics Observatory, sunspots included.
-- 🌑 **Eclipses, live** – the Moon's shadow crosses the Earth during solar eclipses (within ~100 km of
-  NASA's path), the Moon turns red during lunar eclipses.
-- 🌍🌕 **Earth & Moon** – both side by side from far away, at real sizes and distance.
-- 🛰️ **The ISS, live** – the space station's real position and orbit, shown with NASA's official 3D
-  model (solar arrays track the Sun), plus two views: *ISS Chase* and *Above the ISS*.
-- 👀 **When to look up** – the info line tells you when the ISS is next visible from your place.
-- 🌌 **Auroras** – northern and southern lights only where NOAA's live aurora nowcast sees them,
-  drawn as 3D curtains on the night side; polar auroras on Jupiter and Saturn.
-- 🌀 **Moving storms** on Jupiter and Saturn, the Great Red Spot keeps turning.
-- 📍 **Places on other worlds** – Olympus Mons, Jezero crater, Apollo 11, the Great Red Spot …
+- 🌌 **Auroras, only when they are really there.** Northern and southern lights on the night side,
+  placed and brightened by NOAA's live aurora nowcast. Where NOAA sees none, Earth Now shows none.
+  Switch on *3D auroras* and they stand up as curtains above the horizon.
+- 🛰️ **The ISS, live.** The space station's real position and orbit, shown with NASA's 3D model
+  (the solar arrays track the Sun), plus two views: *ISS Chase* and *Above the ISS*.
+- 👀 **When to look up.** The info line tells you when the ISS is next visible from your place.
+- 🔍 **Sharper textures.** *High* shows night lights and clouds in 8K. *Ultra* adds NASA's
+  full-resolution maps around the place you look at (a detail pack of about 33 MB, downloaded once).
+- 🇨🇳 **Simplified Chinese**, translated by [@WDMoonMoonBird](https://github.com/WDMoonMoonBird).
 
 | | |
 |---|---|
-| ![ISS Chase](docs/screenshots/planets/iss-chase.jpg) **ISS Chase** – along its real orbit | ![Above the ISS](docs/screenshots/planets/iss-above.jpg) **Above the ISS** – the route ahead |
-| ![Saturn](docs/screenshots/planets/saturn.jpg) **Saturn** – rings and shadows | ![Aurora](docs/screenshots/planets/aurora.jpg) **Aurora** – during a geomagnetic storm |
-| ![Moon](docs/screenshots/planets/moon-crescent.jpg) **Moon** – tonight's real phase | ![Jupiter](docs/screenshots/planets/jupiter-aurora.jpg) **Jupiter** – drifting bands, polar aurora |
-| ![Solar eclipse](docs/screenshots/planets/solar-eclipse.jpg) **Solar eclipse** – 2 August 2027 over Egypt | ![Lunar eclipse](docs/screenshots/planets/lunar-eclipse.jpg) **Lunar eclipse** – 3 March 2026 |
-| ![Earth & Moon](docs/screenshots/planets/earth-moon.jpg) **Earth & Moon** – real sizes and distance | ![Sun](docs/screenshots/planets/sun.jpg) **Sun** – live image in the app |
+| ![ISS Chase](docs/screenshots/planets/iss-chase.jpg) **ISS Chase** along its real orbit | ![Above the ISS](docs/screenshots/planets/iss-above.jpg) **Above the ISS** with the route ahead |
+| ![ISS orbit](docs/screenshots/planets/iss-orbit.jpg) **The ISS** and its orbit | ![Aurora](docs/screenshots/planets/aurora.jpg) **Aurora** during a geomagnetic storm |
 
 ## Features
 
@@ -78,7 +67,7 @@ where the big storms are. It's calm, it's real, and it barely touches your batte
   second); covered or sleeping screens pause completely.
 - 🖥️ **Every display, every Space** – below your desktop icons, clicks go straight through.
 - ⚙️ **Menu bar app** with a settings window and live preview, and **Open at Login**.
-- 🇬🇧 🇩🇪 English and German. Simplified Chinese is translated and comes with the next version.
+- 🇬🇧 🇩🇪 🇨🇳 English, German and Simplified Chinese (the texts new in 1.1 are still in English there).
 
 ## Screenshots
 
@@ -101,7 +90,7 @@ from the actual app.
 2. Open it and drag **Earth Now** onto **Applications**.
 3. Start Earth Now from Applications. A globe appears in your menu bar.
 
-**Requirements:** macOS 13 Ventura or later · Apple Silicon or Intel · about 15 MB.
+**Requirements:** macOS 13 Ventura or later · Apple Silicon or Intel · about 25 MB.
 
 **Windows?** A Windows version is in the works and will follow soon – *Watch › Custom › Releases* on
 this repository to be notified.
@@ -138,7 +127,9 @@ In the settings you can:
 - **search a place** or pick one of the quick places,
 - choose the **motion** and the orbit **speed**,
 - switch **clouds** between live, static and off, show the **time & sun position**, and turn on
-  **maximum quality** (60 fps, full resolution).
+  **maximum quality** (60 fps, full resolution),
+- show or hide the **ISS**, its orbit and the **auroras**, turn on **3D auroras**, and choose the
+  **texture detail** (Standard, High or Ultra).
 
 ## FAQ
 
@@ -210,8 +201,8 @@ the [Code of Conduct](CODE_OF_CONDUCT.md). Security issues: [SECURITY.md](SECURI
 
 Earth imagery: **NASA Earth Observatory** (Blue Marble, Black Marble). Live clouds:
 [matteason/live-cloud-maps](https://github.com/matteason/live-cloud-maps) – *contains modified
-EUMETSAT data*. Planets & Moon: [Solar System Scope](https://www.solarsystemscope.com/textures/)
-(CC BY 4.0). ISS orbit: [CelesTrak](https://celestrak.org). Aurora activity: NOAA SWPC. 3D:
+EUMETSAT data*. ISS model: NASA. ISS orbit: [CelesTrak](https://celestrak.org). Aurora nowcast and
+activity: NOAA SWPC. 3D:
 [three.js](https://threejs.org), SGP4: [satellite.js](https://github.com/shashwatak/satellite-js)
 (both MIT). Full details in [CREDITS.md](CREDITS.md).
 
