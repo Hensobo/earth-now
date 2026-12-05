@@ -908,7 +908,8 @@ struct SettingsView: View {
                 if store.config.iss { Toggle(L("Show its orbit"), isOn: $store.config.issPath) }
             }
             if [.earth, .jupiter, .saturn].contains(store.config.currentBody) {
-                Toggle(L("Aurora & storm animations"), isOn: $store.config.fx)
+                // Without planets (version 1.1) this switch only shows or hides Earth's auroras.
+                Toggle(showsPlanets ? L("Aurora & storm animations") : L("Show auroras (live from NOAA)"), isOn: $store.config.fx)
             }
             if store.config.currentBody == .earth && store.config.fx {
                 Toggle(L("3D auroras (uses more graphics power)"), isOn: $store.config.aurora3d)
@@ -926,7 +927,9 @@ struct SettingsView: View {
                 get: { store.config.fps == 60 }, set: { store.config.fps = $0 ? 60 : 30 }))
         } header: { Text(L("Display")) } footer: {
             // Credits (EUMETSAT requires this notice when its cloud data is shown)
-            Text(L("Earth imagery: NASA Blue Marble & Black Marble · Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data · Planets & Moon: Solar System Scope (CC BY 4.0) · Sun: NASA/SDO · Aurora: NOAA SWPC · ISS: NASA, orbit from CelesTrak · 3D: three.js"))
+            Text(showsPlanets
+                 ? L("Earth imagery: NASA Blue Marble & Black Marble · Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data · Planets & Moon: Solar System Scope (CC BY 4.0) · Sun: NASA/SDO · Aurora: NOAA SWPC · ISS: NASA, orbit from CelesTrak · 3D: three.js")
+                 : L("Earth imagery: NASA Blue Marble & Black Marble · Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data · Aurora: NOAA SWPC · ISS: NASA, orbit from CelesTrak · 3D: three.js"))
                 .font(.caption2).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -1167,7 +1170,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func showAbout() {
         NSApp.activate(ignoringOtherApps: true)
         NSApp.orderFrontStandardAboutPanel(options: [
-            .credits: NSAttributedString(string: L("Earth imagery: NASA Earth Observatory. Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data. Planet and Moon textures: Solar System Scope (CC BY 4.0). Sun: NASA/SDO and the AIA, EVE and HMI science teams. ISS model: NASA. 3D: three.js (MIT)."),
+            .credits: NSAttributedString(string: showsPlanets
+                ? L("Earth imagery: NASA Earth Observatory. Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data. Planet and Moon textures: Solar System Scope (CC BY 4.0). Sun: NASA/SDO and the AIA, EVE and HMI science teams. ISS model: NASA. 3D: three.js (MIT).")
+                : L("Earth imagery: NASA Earth Observatory. Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data. Aurora: NOAA SWPC. ISS model: NASA, orbit from CelesTrak. 3D: three.js (MIT)."),
                                          attributes: [.font: NSFont.systemFont(ofSize: 11)]),
         ])
     }

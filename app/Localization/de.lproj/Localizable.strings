@@ -107,6 +107,7 @@
 "Show the ISS (live position)" = "ISS anzeigen (Live-Position)";
 "Show its orbit" = "Ihre Flugbahn anzeigen";
 "Aurora & storm animations" = "Polarlichter & Sturm-Animationen";
+"Show auroras (live from NOAA)" = "Polarlichter anzeigen (live von NOAA)";
 "3D auroras (uses more graphics power)" = "3D-Polarlichter (braucht mehr Grafikleistung)";
 "Texture detail" = "Texturdetail";
 "Standard" = "Standard";
@@ -131,3 +132,5 @@
 "Earth and Moon side by side from far away – real sizes, real distance, real phase." = "Erde und Mond nebeneinander aus großer Entfernung – echte Größen, echter Abstand, echte Phase.";
 "Earth imagery: NASA Blue Marble & Black Marble · Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data · Planets & Moon: Solar System Scope (CC BY 4.0) · Sun: NASA/SDO · Aurora: NOAA SWPC · ISS: NASA, orbit from CelesTrak · 3D: three.js" = "Erdbilder: NASA Blue Marble & Black Marble · Live-Wolken: matteason/live-cloud-maps, contains modified EUMETSAT data · Planeten & Mond: Solar System Scope (CC BY 4.0) · Sonne: NASA/SDO · Polarlichter: NOAA SWPC · ISS: NASA, Bahn von CelesTrak · 3D: three.js";
 "Earth imagery: NASA Earth Observatory. Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data. Planet and Moon textures: Solar System Scope (CC BY 4.0). Sun: NASA/SDO and the AIA, EVE and HMI science teams. ISS model: NASA. 3D: three.js (MIT)." = "Erdbilder: NASA Earth Observatory. Live-Wolken: matteason/live-cloud-maps, contains modified EUMETSAT data. Planeten- und Mondtexturen: Solar System Scope (CC BY 4.0). Sonne: NASA/SDO and the AIA, EVE and HMI science teams. ISS-Modell: NASA. 3D: three.js (MIT).";
+"Earth imagery: NASA Blue Marble & Black Marble · Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data · Aurora: NOAA SWPC · ISS: NASA, orbit from CelesTrak · 3D: three.js" = "Erdbilder: NASA Blue Marble & Black Marble · Live-Wolken: matteason/live-cloud-maps, contains modified EUMETSAT data · Polarlichter: NOAA SWPC · ISS: NASA, Bahn von CelesTrak · 3D: three.js";
+"Earth imagery: NASA Earth Observatory. Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data. Aurora: NOAA SWPC. ISS model: NASA, orbit from CelesTrak. 3D: three.js (MIT)." = "Erdbilder: NASA Earth Observatory. Live-Wolken: matteason/live-cloud-maps, contains modified EUMETSAT data. Polarlichter: NOAA SWPC. ISS-Modell: NASA, Bahn von CelesTrak. 3D: three.js (MIT).";
