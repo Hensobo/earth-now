@@ -102,8 +102,10 @@ jobs:
           ---
 
           **Install:** download `EarthNow.dmg`, open it and drag Earth Now into Applications.
-          The first time you open it, macOS may say it can't check the app for malware –
-          see [first launch](https://github.com/${{ github.repository }}#first-launch) for the two clicks that fix this.
+          The first time you open it, macOS may say it can't check the app for malware.
+          See [first launch](https://github.com/${{ github.repository }}#first-launch) for the two clicks that fix this.
+
+          **Update:** quit Earth Now, then replace the app in Applications with the new one. Your settings are kept.
 
           Requires macOS 13 Ventura or later · Apple Silicon and Intel.
           EOF
