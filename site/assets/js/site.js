@@ -186,7 +186,7 @@
   // One transparent renderer behind the whole page. In the hero it is big; below it, it flies
   // to the edge of the screen and stays there, faint, so the clock's effect stays in view.
   const wide = () => matchMedia('(min-width: 761px)').matches;
-  const heroCam = () => (wide() ? { zoom: 0.8, x: 0.36, y: 0 } : { zoom: 0.42, x: 0, y: 0.46 });
+  const heroCam = () => (wide() ? { zoom: 0.95, x: 0.4, y: 0.05 } : { zoom: 0.42, x: 0, y: 0.46 });
   const sideCam = () => (wide() ? { zoom: 0.72, x: 1.0, y: 0 } : { zoom: 0.46, x: 0.92, y: -0.78 });
   let camMode = 'hero';
   function setCam(mode) {
@@ -205,10 +205,13 @@
     const p = new URLSearchParams({
       // The camera stays put relative to the sun, so as the page clock runs the Earth turns
       // underneath: one full rotation over the whole page, continents crossing into the night.
-      motion: 'sun', sunoff: '-82', lat: '22', lon: String(Math.round(lon)),
+      // Look at the hemisphere that is in winter: its polar night shows the whole aurora oval.
+      motion: 'sun', sunoff: '-82', lat: sun.lat < 0 ? '60' : '-60', lon: String(Math.round(lon)),
       tilt: '18', fps: '60', dpr: wide() ? '1.5' : '1.25', hud: '0', transparent: '1',
-      // Website: no ISS and no auroras (they would fetch NOAA and CelesTrak data from the visitor's browser)
-      iss: '0', fx: '0',
+      // Auroras as in the app: the renderer loads NOAA's nowcast (services.swpc.noaa.gov) in the
+      // visitor's browser; the privacy note on the info page says so. 3D curtains on wide screens only.
+      // No ISS here (that would also fetch its orbit from CelesTrak).
+      iss: '0', fx: '1', aurora3d: wide() ? '1' : '0',
     });
     const c = camMode === 'side' ? sideCam() : heroCam();
     for (const k in c) p.set(k, String(c[k]));

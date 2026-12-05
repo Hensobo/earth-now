@@ -46,8 +46,7 @@ await browser.close();
 
 // Favicon (16/32/48) und Kopien für die Landingpage
 execFileSync('convert', [16, 32, 48].map(s => join(out, `earth-now-${s}.png`)).concat(join(here, 'favicon.ico')));
-copyFileSync(join(here, 'favicon.ico'), join(site, '..', '..', 'favicon.ico'));
-copyFileSync(join(here, 'earth-now-small.svg'), join(site, 'favicon.svg'));
-copyFileSync(join(out, 'earth-now-180.png'), join(site, 'apple-touch-icon.png'));
 copyFileSync(join(out, 'earth-now-512.png'), join(site, 'earth-now-512.png'));
-console.log('favicon.ico + Kopien in site/ erstellt');
+// The website's header mark, favicon and apple-touch-icon use the real app icon (tile without
+// the margin), not the simplified small variant: python3 design/icon/site-icons.py
+console.log('favicon.ico erstellt; Website-Icons: python3 design/icon/site-icons.py');

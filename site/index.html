@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="The real Earth, right now, behind your desktop icons. Free and open source.">
 <meta name="twitter:image" content="https://hensobo.github.io/earth-now/assets/screenshots/social-preview.png?v=2">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
-<link rel="icon" href="assets/icon/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon/favicon-64.png" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" href="assets/icon/apple-touch-icon.png">
 <link rel="preload" href="assets/fonts/bricolage-200_800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/screenshots/views/side-view.jpg" as="image" media="(min-width: 761px)" fetchpriority="high">
@@ -47,7 +47,7 @@
 <script defer src="assets/vendor/ScrollTrigger.min.js"></script>
 <script defer src="assets/vendor/SplitText.min.js"></script>
 <script defer src="assets/vendor/lenis.min.js"></script>
-<script defer src="assets/js/site.js?v=20261117"></script>
+<script defer src="assets/js/site.js?v=20261205"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -57,7 +57,7 @@
 
 <header class="top">
   <div class="wrap top__in">
-    <a class="brand" href="./" aria-label="Earth Now, home"><img src="assets/icon/mark.svg" alt="" width="30" height="30">Earth Now</a>
+    <a class="brand" href="./" aria-label="Earth Now, home"><img src="assets/icon/app-icon-128.png" alt="" width="30" height="30">Earth Now</a>
     <p class="clock mono" aria-live="off">
       <span><span data-clock>Your time</span> <span data-place></span></span>
       <span class="clock__ahead" data-ahead>Live</span>
@@ -149,8 +149,8 @@
           <p>The space station where it really is, with its orbit and NASA&rsquo;s 3D model. Fly along behind it, or let the app tell you when it next passes over your place.</p>
           <p class="spec mono"><b>2 views</b><span>ISS Chase, Above the ISS</span></p>
         </div></li>
-        <li class="row" data-preview="assets/screenshots/views/horizon-sunrise.jpg"><div class="row__in">
-          <img class="thumb" src="assets/screenshots/views/horizon-sunrise.jpg" width="2880" height="1800" alt="" loading="lazy">
+        <li class="row" data-preview="assets/screenshots/views/horizon-aurora.jpg"><div class="row__in">
+          <img class="thumb" src="assets/screenshots/views/horizon-aurora.jpg" width="2880" height="1800" alt="" loading="lazy">
           <h3>Your place</h3>
           <p>Search any city or address and the camera glides there. Then orbit, hover above it, or follow the sun.</p>
           <p class="spec mono"><b>3 moods</b><span>orbit, stay, follow</span></p>
@@ -175,31 +175,31 @@
     <div class="wrap">
       <div class="views__head">
         <h2 id="v-title" class="display" data-rise>Six ways to frame&nbsp;it</h2>
-        <p data-rise>Every picture here is a real render from Earth Now, the same thing you get on your desktop.</p>
+        <p data-rise>Every picture here is a real render from Earth Now, the same thing you get on your desktop. The auroras are where NOAA saw them on 5 December 2026.</p>
       </div>
       <div class="wall">
         <figure class="shot shot--a" data-rise-img>
-          <span class="shot__frame"><img src="assets/screenshots/views/whole-earth.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="The whole Earth with Africa and Europe in daylight and the night side to the east"></span>
+          <span class="shot__frame"><img src="assets/screenshots/views/whole-earth.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="The whole Earth with the Atlantic in daylight, Europe at night and a green ring of aurora around the Arctic"></span>
           <figcaption><b>Whole Earth</b><span class="mono">day, night and the line between</span></figcaption>
         </figure>
         <figure class="shot shot--b" data-rise-img>
-          <span class="shot__frame"><img src="assets/screenshots/views/close-up.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="Close-up of northern Europe, Greenland and Iceland under swirling clouds"></span>
-          <figcaption><b>Close-up</b><span class="mono">your region, real clouds</span></figcaption>
+          <span class="shot__frame"><img src="assets/screenshots/views/close-up.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="Close-up of the Arctic at night with Greenland and green bands of aurora curling around the pole"></span>
+          <figcaption><b>Close-up</b><span class="mono">auroras over the Arctic</span></figcaption>
         </figure>
         <figure class="shot shot--c" data-rise-img>
-          <span class="shot__frame"><img src="assets/screenshots/views/horizon-sunrise.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="Low view along the horizon at sunrise, with city lights still glowing and a blue atmosphere"></span>
-          <figcaption><b>Horizon</b><span class="mono">sunrise over the Atlantic</span></figcaption>
+          <span class="shot__frame"><img src="assets/screenshots/views/horizon-aurora.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="Low view along the horizon at night with green curtains of aurora standing above northern Russia"></span>
+          <figcaption><b>Horizon</b><span class="mono">3D auroras above the horizon</span></figcaption>
         </figure>
         <figure class="shot shot--d" data-rise-img>
-          <span class="shot__frame"><img src="assets/screenshots/views/city-lights.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="The night side at dawn with glowing city lights and an orange band of twilight"></span>
-          <figcaption><b>City lights</b><span class="mono">the night side before dawn</span></figcaption>
+          <span class="shot__frame"><img src="assets/screenshots/views/city-lights.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="The city lights of Europe at night with a green band of aurora along the northern horizon"></span>
+          <figcaption><b>City lights</b><span class="mono">Europe at night, aurora in the north</span></figcaption>
         </figure>
         <figure class="shot shot--e" data-rise-img>
-          <span class="shot__frame"><img src="assets/screenshots/views/side-view.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="The Earth on the right side of the screen with North America in daylight"></span>
+          <span class="shot__frame"><img src="assets/screenshots/views/side-view.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="The Earth on the right side of the screen with North America in daylight, the orbit of the ISS and auroras around Greenland"></span>
           <figcaption><b>Side View</b><span class="mono">room for your icons</span></figcaption>
         </figure>
         <figure class="shot shot--f" data-rise-img>
-          <span class="shot__frame"><img src="assets/screenshots/views/far-out.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="A small Earth far away in black space"></span>
+          <span class="shot__frame"><img src="assets/screenshots/views/far-out.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="A small Earth far away in black space with a green ring of aurora"></span>
           <figcaption><b>Far Out</b><span class="mono">quiet and minimal</span></figcaption>
         </figure>
       </div>

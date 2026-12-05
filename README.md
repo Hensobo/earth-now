@@ -73,9 +73,9 @@ where the big storms are. It's calm, it's real, and it barely touches your batte
 
 | | |
 |---|---|
-| ![Whole Earth](docs/screenshots/views/whole-earth.jpg) **Whole Earth** – day, night and twilight | ![Close-up](docs/screenshots/views/close-up.jpg) **Close-up** – your region under real clouds |
-| ![Horizon at sunrise](docs/screenshots/views/horizon-sunrise.jpg) **Horizon** – sunrise over the Atlantic | ![City lights](docs/screenshots/views/city-lights.jpg) **City lights** – the night side before dawn |
-| ![Side View](docs/screenshots/views/side-view.jpg) **Side View** – room for your icons | ![Far Out](docs/screenshots/views/far-out.jpg) **Far Out** – a quiet, minimal desktop |
+| ![Whole Earth](docs/screenshots/views/whole-earth.jpg) **Whole Earth**: day, night and twilight | ![Close-up](docs/screenshots/views/close-up.jpg) **Close-up**: auroras over the Arctic |
+| ![Horizon with auroras](docs/screenshots/views/horizon-aurora.jpg) **Horizon**: 3D auroras above the horizon | ![City lights](docs/screenshots/views/city-lights.jpg) **City lights**: Europe at night, aurora in the north |
+| ![Side View](docs/screenshots/views/side-view.jpg) **Side View**: room for your icons | ![Far Out](docs/screenshots/views/far-out.jpg) **Far Out**: a quiet, minimal desktop |
 
 | | |
 |---|---|

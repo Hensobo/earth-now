@@ -27,13 +27,17 @@ const server = createServer(async (req, res) => {
 }).listen(0);
 const base = `http://localhost:${server.address().port}`;
 
+// The views show live auroras: fetch NOAA's nowcast first and render at its "Observation Time"
+// (the six pictures on the site were made on 2026-12-05 with the data of 17:07 UTC):
+//   curl https://services.swpc.noaa.gov/json/ovation_aurora_latest.json -o web/tests/fixtures/live-tmp.json
+//   OVATION_TIME=<Observation Time> node design/marketing/render.mjs   (delete live-tmp.json afterwards)
 const views = [
-  ['whole-earth', '2026-03-20T16:00:00Z', 'motion=fixed&lat=20&lon=10&zoom=0.62&tilt=18'],
-  ['close-up', '2026-06-10T11:00:00Z', 'motion=fixed&lat=44&lon=12&zoom=2.2&pitch=20&y=-0.35&tilt=0'],
-  ['horizon-sunrise', '2026-03-20T06:20:00Z', 'motion=fixed&lat=40&lon=-15&zoom=4.2&pitch=66&heading=95&fov=50&tilt=0'],
-  ['city-lights', '2026-03-20T05:50:00Z', 'motion=fixed&lat=35&lon=-25&zoom=4.2&pitch=66&heading=90&fov=50&tilt=0'],
-  ['side-view', '2026-06-21T23:00:00Z', 'motion=fixed&lat=25&lon=-80&zoom=1.25&tilt=20&x=0.55'],
-  ['far-out', '2026-09-22T12:00:00Z', 'motion=fixed&lat=15&lon=40&zoom=0.3&tilt=18'],
+  ['whole-earth', 'motion=fixed&lat=50&lon=-12&zoom=0.62&tilt=18&iss=0&aurora3d=0'],
+  ['close-up', 'motion=fixed&lat=60&lon=20&zoom=2.2&pitch=20&y=-0.35&tilt=0&iss=0&aurora3d=1'],
+  ['horizon-aurora', 'motion=fixed&lat=56&lon=62&zoom=4.2&pitch=66&heading=5&fov=50&tilt=0&iss=0&aurora3d=1'],
+  ['city-lights', 'motion=fixed&lat=42&lon=10&zoom=4.2&pitch=66&heading=350&fov=50&tilt=0&iss=0&aurora3d=1'],
+  ['side-view', 'motion=fixed&lat=62&lon=-22&zoom=1.25&tilt=20&x=0.55&iss=1&aurora3d=1'],
+  ['far-out', 'motion=fixed&lat=45&lon=-5&zoom=0.3&tilt=18&iss=1&aurora3d=0'],
 ];
 
 // Planets: desktop-sized renders and square portraits (for the line-up banner)
@@ -66,11 +70,11 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 await mkdir('docs/screenshots/views', { recursive: true });
 
 if (!process.argv.includes('--mockups-only')) {
-  for (const [name, time, query] of views) {
+  for (const [name, query] of views) {
     if (!want(name)) continue;
+    if (!process.env.OVATION_TIME) throw new Error('OVATION_TIME is not set, see the note above the views');
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
-    await page.clock.setFixedTime(new Date(time));
-    await page.goto(`${base}/web/index.html?clouds=static&iss=0&fx=0&${query}`);
+    await page.goto(`${base}/web/index.html?clouds=static&hud=0&fps=60&detail=high&ovation=tests/fixtures/live-tmp.json&time=${process.env.OVATION_TIME}&${query}`);
     await page.waitForTimeout(14000);  // camera settles, textures load
     const png = `docs/screenshots/views/${name}.png`;
     await page.screenshot({ path: png, timeout: 180000 });
