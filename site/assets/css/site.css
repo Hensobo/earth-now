@@ -328,7 +328,8 @@ html.earth-ready .hero__still { opacity: 0; }
 .mac__text li { padding: 12px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; }
 .mac__text li span:last-child { color: var(--muted); text-align: right; }
 .mac__small { grid-column: 5 / span 8; display: grid; grid-template-columns: 1fr 1fr; gap: var(--g); margin-top: clamp(28px, 5vh, 56px); }
-.mac__small figcaption { margin-top: 10px; color: var(--muted); font-size: var(--t-s); }
+/* the caption sits inside the dark figure, so it keeps a light colour in every sky phase */
+.mac__small figcaption { margin: 0; padding: 10px 14px 12px; color: rgba(244, 242, 238, .76); font-size: var(--t-s); }
 @media (max-width: 900px) {
   .mac__img, .mac__text, .mac__small { grid-column: 1 / -1; }
   .mac__text { margin-top: 32px; }
