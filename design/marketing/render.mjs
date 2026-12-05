@@ -36,6 +36,8 @@ const views = [
   ['close-up', 'motion=fixed&lat=60&lon=20&zoom=2.2&pitch=20&y=-0.35&tilt=0&iss=0&aurora3d=1'],
   ['horizon-aurora', 'motion=fixed&lat=56&lon=62&zoom=4.2&pitch=66&heading=5&fov=50&tilt=0&iss=0&aurora3d=1'],
   ['city-lights', 'motion=fixed&lat=42&lon=10&zoom=4.2&pitch=66&heading=350&fov=50&tilt=0&iss=0&aurora3d=1'],
+  // side-view and far-out show the ISS orbit: pick a time at which the station and its "ISS" label are in the
+  // picture (the committed ones: NOAA data of 2026-12-05T21:07Z, side-view at 20:48Z, far-out at 21:07Z).
   ['side-view', 'motion=fixed&lat=62&lon=-22&zoom=1.25&tilt=20&x=0.55&iss=1&aurora3d=1'],
   ['far-out', 'motion=fixed&lat=45&lon=-5&zoom=0.3&tilt=18&iss=1&aurora3d=0'],
 ];
