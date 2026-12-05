@@ -1014,7 +1014,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 else { return }
                 rep.size = size
                 v.cacheDisplay(in: v.bounds, to: rep)
-                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out))
+                let save = { _ = try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out)) }
+                // cacheDisplay leaves the live preview empty (WebGL is drawn outside AppKit),
+                // so the preview's own snapshot is drawn into its place.
+                func webViews(_ x: NSView) -> [WKWebView] { ((x as? WKWebView).map { [$0] } ?? []) + x.subviews.flatMap(webViews) }
+                guard let web = webViews(v).first else { save(); return }
+                web.takeSnapshot(with: nil) { img, _ in
+                    if let img = img, let ctx = NSGraphicsContext(bitmapImageRep: rep) {
+                        var r = web.convert(web.bounds, to: v)
+                        if v.isFlipped { r.origin.y = size.height - r.maxY }
+                        NSGraphicsContext.saveGraphicsState()
+                        NSGraphicsContext.current = ctx
+                        img.draw(in: r, from: .zero, operation: .copy, fraction: 1)
+                        NSGraphicsContext.restoreGraphicsState()
+                    }
+                    save()
+                }
             }
         }
         // Debug: EARTHNOW_SNAPSHOT=/path.png saves an image of the desktop after 8 s
