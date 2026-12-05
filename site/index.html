@@ -26,7 +26,7 @@
 <link rel="preload" href="assets/fonts/bricolage-200_800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/screenshots/views/side-view.jpg" as="image" media="(min-width: 761px)" fetchpriority="high">
 <link rel="preload" href="assets/screenshots/views/whole-earth.jpg" as="image" media="(max-width: 760px)" fetchpriority="high">
-<link rel="stylesheet" href="assets/css/site.css?v=20261130b">
+<link rel="stylesheet" href="assets/css/site.css?v=20261204b">
 <script>document.documentElement.classList.add('js','over-hero')</script>
 <script type="application/ld+json">
 {
@@ -245,6 +245,7 @@
             <figcaption class="mono"><span>First start on macOS 15? Three clicks, 20 seconds.</span> <a class="link" href="#first-launch">Steps as text</a></figcaption>
           </figure>
           <p class="win" id="windows"><b>Windows is next.</b> To hear when it&rsquo;s out, <a class="link" href="https://github.com/Hensobo/earth-now">watch the project on GitHub</a> (Watch, Custom, Releases).</p>
+          <p class="win" id="support"><b>Like it?</b> <a class="link" href="https://ko-fi.com/earthnow">Buy me a coffee on Ko-fi</a>. The first goal is Apple&rsquo;s developer membership, so the warning on first start goes away.</p>
         </div>
         <ol class="steps">
           <li><h3>Download</h3><p>Get <code>EarthNow.dmg</code> with the button.</p></li>
@@ -254,7 +255,7 @@
         <details class="help" id="first-launch">
           <summary>&ldquo;Apple could not verify Earth Now&rdquo;? Here&rsquo;s the fix.</summary>
           <div class="help__body">
-            <p style="margin-bottom:12px">Earth Now is free and not (yet) in Apple&rsquo;s paid developer program, so macOS asks you to confirm the first start. Once:</p>
+            <p style="margin-bottom:12px">Earth Now is free and not (yet) in Apple&rsquo;s paid developer program, so macOS asks you to confirm the first start (<a class="link" href="#support">donations</a> go toward changing that). Once:</p>
             <ol>
               <li>Open Earth Now. When the warning appears, click <b>Done</b>.</li>
               <li>Open <b>System Settings, Privacy &amp; Security</b> and scroll to <b>Security</b>.</li>
@@ -278,8 +279,8 @@
         <details><summary>What happens without internet?</summary><p>Everything keeps working. The sun is calculated locally, and when the live cloud map can&rsquo;t load, built-in clouds take over. It tries again later without bothering you.</p></details>
         <details><summary>How do I start it automatically?</summary><p>Click the globe in the menu bar and choose <b>Open at Login</b>.</p></details>
         <details><summary>How do I uninstall it?</summary><p>Choose <b>Quit Earth Now</b> from the globe menu (turn off Open at Login first if you used it), then move the app from Applications to the Trash. To remove the settings too, delete <code>~/Library/Preferences/io.github.hensobo.earthnow.plist</code>.</p></details>
-        <details><summary>Why isn&rsquo;t it in the App Store?</summary><p>Not yet. The App Store and notarization need a paid Apple developer membership. For now Earth Now is free right here, built in public from its source code.</p></details>
-        <details><summary>Is it really free?</summary><p>Yes. A free, open-source hobby project under the MIT License. No ads, no accounts, no tracking. Found a bug or have an idea? <a class="link" href="https://github.com/Hensobo/earth-now/issues/new/choose">Open an issue on GitHub</a>.</p></details>
+        <details><summary>Why isn&rsquo;t it in the App Store?</summary><p>Not yet. The App Store and notarization need a paid Apple developer membership. For now Earth Now is free right here, built in public from its source code. Donations on <a class="link" href="https://ko-fi.com/earthnow">Ko-fi</a> go toward that membership first.</p></details>
+        <details><summary>Is it really free?</summary><p>Yes. A free, open-source hobby project under the MIT License. No ads, no accounts, no tracking. Found a bug or have an idea? <a class="link" href="https://github.com/Hensobo/earth-now/issues/new/choose">Open an issue on GitHub</a>. If you&rsquo;d like to support it, you can <a class="link" href="https://ko-fi.com/earthnow">buy me a coffee on Ko-fi</a>.</p></details>
       </div>
     </div>
   </section>
@@ -292,6 +293,7 @@
       <nav aria-label="Footer">
         <a href="https://github.com/Hensobo/earth-now">GitHub</a>
         <a href="https://github.com/Hensobo/earth-now/releases">Releases</a>
+        <a href="https://ko-fi.com/earthnow">Support on Ko-fi</a>
         <a href="info/">Privacy and credits</a>
         <a href="https://github.com/Hensobo/earth-now/blob/main/LICENSE">MIT License</a>
       </nav>

@@ -78,7 +78,7 @@ where the big storms are. It's calm, it's real, and it barely touches your batte
   second); covered or sleeping screens pause completely.
 - 🖥️ **Every display, every Space** – below your desktop icons, clicks go straight through.
 - ⚙️ **Menu bar app** with a settings window and live preview, and **Open at Login**.
-- 🇬🇧 🇩🇪 🇨🇳 English, German and Simplified Chinese.
+- 🇬🇧 🇩🇪 English and German. Simplified Chinese is translated and comes with the next version.
 
 ## Screenshots
 
@@ -194,6 +194,12 @@ web/textures/         NASA Earth textures (8K day, 4K night) and helper maps
 site/                 website (GitHub Pages)
 design/               app icon and marketing images
 ```
+
+## Support
+
+Earth Now is a free hobby project. If you enjoy it, you can buy me a coffee on
+[Ko-fi](https://ko-fi.com/earthnow). The first goal is Apple's notarization ($99 a year), so macOS
+no longer warns you the first time you open the app.
 
 ## Contributing
 

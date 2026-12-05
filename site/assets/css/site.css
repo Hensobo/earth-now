@@ -348,15 +348,17 @@ html.earth-ready .hero__still { opacity: 0; }
 .get { padding: clamp(90px, 16vh, 200px) 0 clamp(70px, 12vh, 140px); }
 .get h2 { font-size: var(--t-mega); margin-left: -0.05em; }
 .get__row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--g); margin-top: clamp(32px, 6vh, 64px); align-items: start; }
-.get__cta { grid-column: 1 / span 5; }
+/* Left column spans both rows, so the help sits right under the steps (no gap) */
+.get__row { grid-template-rows: auto 1fr; }
+.get__cta { grid-column: 1 / span 5; grid-row: 1 / span 2; }
 .get__cta .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .get__cta .reqs { margin-top: 18px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 18px; }
-.steps { grid-column: 7 / span 6; list-style: none; padding: 0; margin: 0; counter-reset: s; }
+.steps { grid-column: 7 / span 6; grid-row: 1; list-style: none; padding: 0; margin: 0; counter-reset: s; }
 .steps li { display: grid; grid-template-columns: 3.2rem 1fr; gap: 6px 14px; padding: 16px 0; border-top: 1px solid var(--line); counter-increment: s; }
 .steps li::before { content: counter(s, decimal-leading-zero); font: 500 var(--t-xs)/1.9 var(--f-mono); color: var(--muted); }
 .steps h3 { font-weight: 650; font-size: 1.15rem; }
 .steps p { grid-column: 2; color: var(--muted); }
-.help { grid-column: 7 / span 6; margin-top: 16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.help { grid-column: 7 / span 6; grid-row: 2; align-self: start; margin-top: 16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .help summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 0; font-weight: 650; }
 .help summary::-webkit-details-marker { display: none; }
 .help summary::after, .faq summary::after { content: "+"; font: 400 1.6rem/1 var(--f); transition: rotate .4s var(--e-out); }
@@ -372,7 +374,8 @@ html.earth-ready .hero__still { opacity: 0; }
 .win b { color: var(--ink); }
 @media (max-width: 900px) {
   .get h2 { font-size: clamp(3rem, 17vw, 7rem); }
-  .get__cta, .steps, .help, .win { grid-column: 1 / -1; }
+  .get__row { grid-template-rows: none; }
+  .get__cta, .steps, .help, .win { grid-column: 1 / -1; grid-row: auto; }
   .steps { margin-top: 40px; }
 }
 
