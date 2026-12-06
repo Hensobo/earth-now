@@ -28,19 +28,23 @@ const server = createServer(async (req, res) => {
 const base = `http://localhost:${server.address().port}`;
 
 // The views show live auroras: fetch NOAA's nowcast first and render at its "Observation Time"
-// (the six pictures on the site were made on 2026-12-05 with the data of 17:07 UTC):
+// (the six pictures on the site were made with the data of 2026-12-06T23:07Z, rendered at 23:05Z):
 //   curl https://services.swpc.noaa.gov/json/ovation_aurora_latest.json -o web/tests/fixtures/live-tmp.json
 //   OVATION_TIME=<Observation Time> node design/marketing/render.mjs   (delete live-tmp.json afterwards)
 const views = [
-  ['whole-earth', 'motion=fixed&lat=50&lon=-12&zoom=0.62&tilt=18&iss=0&aurora3d=0'],
+  ['whole-earth', 'motion=fixed&lat=50&lon=-72&zoom=0.62&tilt=18&iss=0&aurora3d=0'],
   ['close-up', 'motion=fixed&lat=60&lon=20&zoom=2.2&pitch=20&y=-0.35&tilt=0&iss=0&aurora3d=1'],
-  ['horizon-aurora', 'motion=fixed&lat=56&lon=62&zoom=4.2&pitch=66&heading=5&fov=50&tilt=0&iss=0&aurora3d=1'],
+  ['horizon-aurora', 'motion=fixed&lat=58&lon=5&zoom=4.2&pitch=66&heading=5&fov=50&tilt=0&iss=0&aurora3d=1'],
   ['city-lights', 'motion=fixed&lat=42&lon=10&zoom=4.2&pitch=66&heading=350&fov=50&tilt=0&iss=0&aurora3d=1'],
   // side-view and far-out show the ISS orbit: pick a time at which the station and its "ISS" label are in the
-  // picture (the committed ones: NOAA data of 2026-12-05T21:07Z, side-view at 20:48Z, far-out at 21:07Z).
+  // picture (the committed ones: both at 2026-12-06T23:05Z). The places follow the oval and the daylight of that hour.
   ['side-view', 'motion=fixed&lat=62&lon=-22&zoom=1.25&tilt=20&x=0.55&iss=1&aurora3d=1'],
-  ['far-out', 'motion=fixed&lat=45&lon=-5&zoom=0.3&tilt=18&iss=1&aurora3d=0'],
+  ['far-out', 'motion=fixed&lat=45&lon=-60&zoom=0.3&tilt=18&iss=1&aurora3d=0'],
 ];
+// Made by hand with the same settings, not by this script:
+//   planets/aurora.jpg    same NOAA data and time: lat=57&lon=-14&zoom=3.5&pitch=62&heading=10&fov=45&iss=0&aurora3d=1
+//   views/place-day.jpg   a summer noon for bright daylight: time=2026-06-21T10:30:00Z&lat=42&lon=12&zoom=2.0&pitch=30&heading=0&fov=50&tilt=0&iss=0
+//   views/live-clouds.jpg clouds=live at the moment of rendering (2026-12-06T23:18Z): lat=-30&lon=160&zoom=1.5&tilt=0&y=-0.2&iss=0
 
 // Planets: desktop-sized renders and square portraits (for the line-up banner)
 const planetViews = [

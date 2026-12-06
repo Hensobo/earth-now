@@ -50,7 +50,7 @@ where the big storms are. It's calm, it's real, and it barely touches your batte
 | | |
 |---|---|
 | ![ISS Chase](docs/screenshots/planets/iss-chase.jpg) **ISS Chase** along its real orbit | ![Above the ISS](docs/screenshots/planets/iss-above.jpg) **Above the ISS** with the route ahead |
-| ![ISS orbit](docs/screenshots/planets/iss-orbit.jpg) **The ISS** and its orbit | ![Aurora over Siberia](docs/screenshots/planets/aurora.jpg) **3D auroras** over Siberia, from NOAA's data of 5 December 2026 |
+| ![ISS orbit](docs/screenshots/planets/iss-orbit.jpg) **The ISS** and its orbit | ![Aurora over the North Atlantic](docs/screenshots/planets/aurora.jpg) **3D auroras** over the North Atlantic, from NOAA's data of 6 December 2026 |
 
 ## Features
 
