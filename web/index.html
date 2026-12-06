@@ -910,12 +910,19 @@ const earthAuroraMat = new THREE.ShaderMaterial({
       if (ground.x > 0.0) t1 = min(t1, ground.x);           // hinter der Erde ist nichts
       vec2 inner = sphere(ro, rd, R0);
       // Grobe Vorprüfung: Polarlicht und Dunkelheit an Ein-, Mittel- und Austrittspunkt
-      float maxOv = 0.0;
+      if (inner.x > t0 && ground.x > 0.0) t1 = min(t1, inner.x);   // unter 90 km leuchtet nichts: dort keine Schritte
+      // Grobe Vorprüfung an neun Punkten der Strecke: Polarlicht und Dunkelheit. Sie sagt auch, auf
+      // welchem Teil der Strecke überhaupt etwas leuchtet; nur der wird danach fein abgetastet.
+      float maxOv = 0.0, jA = 9.0, jB = -1.0;
       for (int j = 0; j <= 8; j++) {
         vec3 Q = normalize(ro + rd * mix(t0, t1, float(j) / 8.0));
-        maxOv = max(maxOv, roughAt(Q) * dark(Q));
+        float q = roughAt(Q) * dark(Q);
+        maxOv = max(maxOv, q);
+        if (q >= 0.002) { jA = min(jA, float(j)); jB = max(jB, float(j)); }
       }
       if (maxOv < 0.002) discard;
+      float tA = mix(t0, t1, max(jA - 1.0, 0.0) / 8.0), tB = mix(t0, t1, min(jB + 1.0, 8.0) / 8.0);
+      t0 = tA; t1 = tB;
       const int N = 96;
       // gleichmäßig verteilter Versatz je Pixel (weniger Körnung als Zufallsrauschen)
       float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -1005,15 +1012,19 @@ const auroraRT = new THREE.WebGLRenderTarget(1, 1, {
   minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false,
 });
 const auroraCompMat = new THREE.ShaderMaterial({
-  uniforms: { tex: { value: auroraRT.texture } },
+  uniforms: { tex: { value: auroraRT.texture }, px: { value: new THREE.Vector2(1, 1) } },
   transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: /* glsl */`
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D tex; varying vec2 vUv;
+    uniform sampler2D tex; uniform vec2 px; varying vec2 vUv;
     void main() {
-      vec3 c = texture2D(tex, vUv).rgb;
+      // Der Vorhang ist je Bildpunkt mit versetztem Start abgetastet. Das Mittel über 3×3 Punkte
+      // gleicht die Versätze aus, sonst zeichnet sich an dünnen Bögen ein Karomuster ab.
+      vec3 c = vec3(0.0);
+      for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) c += texture2D(tex, vUv + vec2(float(i), float(j)) * px).rgb;
+      c /= 9.0;
       if (max(c.r, max(c.g, c.b)) < 0.00015) discard;
       gl_FragColor = vec4(c, 1.0);
       #include <colorspace_fragment>
@@ -1024,6 +1035,7 @@ auroraCompScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), auroraCompMat)
 function renderAurora3d() {
   const w = Math.max(1, Math.round(innerWidth * AURORA_RES)), h = Math.max(1, Math.round(innerHeight * AURORA_RES));
   if (auroraRT.width !== w || auroraRT.height !== h) auroraRT.setSize(w, h);
+  auroraCompMat.uniforms.px.value.set(1 / w, 1 / h);
   const prevColor = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha();
   renderer.setRenderTarget(auroraRT);
   renderer.setClearColor(0x000000, 0); renderer.clear(true, false, false);
