@@ -80,7 +80,7 @@ export class ISS {
     this.lit = 1;
     this.model = buildModel();          // simple stand-in until the NASA model has loaded
     this.scene.add(this.model);
-    this.joints = [];
+    this.joints = []; this.windows = [];
     this.loadModel();
   }
 
@@ -125,6 +125,21 @@ export class ISS {
       this.model = new THREE.Group();
       this.model.add(root);
       this.scene.add(this.model);
+      // Lit windows: the Cupola and the modules that have windows. The real windows mostly face Earth
+      // and would be hidden from the two cameras above the station, so this is a small warm glow at
+      // each of these modules that shows from every side (not the exact window positions).
+      this.windows = [];
+      const glow = glowTexture(), b = new THREE.Box3(), c = new THREE.Vector3();
+      this.model.updateMatrixWorld(true);
+      for (const [name, size] of [['Cupola', 4.2], ['USLab', 2.6], ['JEM_PM', 2.6], ['Zvezda_SM', 2.6], ['MLM', 2.6]]) {
+        const node = root.getObjectByName(name);
+        if (!node) continue;
+        b.setFromObject(node).getCenter(c);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+        sp.position.copy(c);
+        sp.scale.setScalar(size);
+        this.model.add(sp); this.windows.push(sp);
+      }
       this.trackedSun = this.trackedLocal = null;
       this.onChange?.();
     });
@@ -330,16 +345,18 @@ export class ISS {
     const back = THREE.MathUtils.clamp((0.5 - camDir.dot(sunDir)) / 0.8, 0, 1);   // 1 = camera on the unlit side
     this.sunLight.position.copy(sunDir).multiplyScalar(1000);
     this.sunLight.intensity = 4.5 * lit;
-    this.fill.intensity = (0.35 + 0.45 * dark) * lit + 0.22 * night;
+    this.fill.intensity = (0.35 + 0.45 * dark) * lit + 0.13 * night;
     this.earthLight.position.copy(u).multiplyScalar(-1);     // sky colour comes from below
     // Die Tagseite der Erde darunter hellt die Station spürbar auf
     this.earthLight.intensity = lit * (0.4 + 1.4 * Math.max(0, e)) + 0.15 * night;
     // Weiches Licht von der Kamera her und die eigenen Lampen der Station (nicht naturgetreu)
     this.nightLight.position.copy(camDir).addScaledVector(u, 0.5);
     // in Earth's shadow much less: there the station should stay a dim shape, not a lit model
-    this.nightLight.intensity = 3.8 * lit * back * (0.3 + 0.7 * dark) + 0.9 * night;
+    this.nightLight.intensity = 3.8 * lit * back * (0.3 + 0.7 * dark) + 0.42 * night;
     this.lamps.quaternion.copy(this.model.quaternion);
-    for (const l of this.lamps.children) l.intensity = 4000 * dark * lit + 900 * night;
+    // Windows glow once it is dark around the station
+    for (const w of this.windows) w.material.opacity = 0.8 * dark;
+    for (const l of this.lamps.children) l.intensity = 4000 * dark * lit + 320 * night;
   }
 }
 
@@ -398,6 +415,15 @@ function buildModel() {
   }
   g.userData.wings = wings;
   return g;
+}
+
+function glowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 function isDescendant(node, ancestor) {
