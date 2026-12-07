@@ -11,6 +11,7 @@ import { twoline2satrec, propagate, gstime, eciToGeodetic, eciToEcf } from './li
 import { GLTFLoader, MeshoptDecoder } from './lib/gltf.min.js';
 
 const R_EARTH_KM = 6378.137;
+const CELL_SIDE = -1;   // which face of a wing's thin axis carries the solar cells in NASA's model (the other is the golden back)
 const TLE_URL = 'https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE';
 
 // ECF (km, z = north) → scene (Earth radii, y = north, matches latLonToVec)
@@ -66,7 +67,17 @@ export class ISS {
     this.sunLight = new THREE.DirectionalLight(0xfff6e8, 4.5);
     this.earthLight = new THREE.HemisphereLight(0x6f8fbf, 0x000000, 0.35);  // light reflected by Earth
     this.fill = new THREE.AmbientLight(0x8090a0, 0.35);         // a little light from everywhere (stars, Moon)
-    this.scene.add(this.sunLight, this.sunLight.target, this.earthLight, this.fill);
+    // In Earth's shadow the real station is nearly black. So that there is something to see, it is
+    // then lit softly from the camera side and by a few warm lamps of its own (not true to life).
+    this.nightLight = new THREE.DirectionalLight(0xb9c8e6, 0);
+    this.lamps = new THREE.Group();
+    for (const [x, y, z] of [[-28, 22, 34], [30, -18, -36], [4, 26, -30]]) {
+      const l = new THREE.PointLight(0xffdcae, 0, 0, 2);
+      l.position.set(x, y, z);
+      this.lamps.add(l);
+    }
+    this.scene.add(this.sunLight, this.sunLight.target, this.earthLight, this.fill, this.nightLight, this.nightLight.target, this.lamps);
+    this.lit = 1;
     this.model = buildModel();          // simple stand-in until the NASA model has loaded
     this.scene.add(this.model);
     this.joints = [];
@@ -96,6 +107,10 @@ export class ISS {
         const kind = /ALPHA_ROT/.test(o.name) ? 'alpha' : /BETA_ROT/.test(o.name) ? 'beta' : null;
         if (!kind) return;
         let panel = null;
+        // the big wing itself, not the smaller roll-out array (iROSA) mounted in front of it at an angle
+        o.traverse((c) => {
+          if (c.isMesh && /Array/i.test(c.name) && !/IROSA/i.test(c.name) && (!panel || c.geometry.attributes.position.count > panel.geometry.attributes.position.count)) panel = c;
+        });
         o.traverse((c) => { if (!panel && c.isMesh && /Array/i.test(c.name + (c.parent?.name || ''))) panel = c; });
         if (!panel) o.traverse((c) => { if (!panel && c.isMesh) panel = c; });
         if (!panel) return;
@@ -110,7 +125,7 @@ export class ISS {
       this.model = new THREE.Group();
       this.model.add(root);
       this.scene.add(this.model);
-      this.trackedSun = null;
+      this.trackedSun = this.trackedLocal = null;
       this.onChange?.();
     });
   }
@@ -118,12 +133,18 @@ export class ISS {
   /** Turns the solar array joints so the panels face the sun (like the real ISS does). */
   trackSun(sunDir) {
     if (!this.joints.length) return;
-    if (this.trackedSun && this.trackedSun.dot(sunDir) > 0.9995 && this.trackedQ?.equals(this.model.quaternion)) return;
-    this.trackedSun = sunDir.clone(); this.trackedQ = this.model.quaternion.clone();
+    // Only when the sun has moved about a degree as seen from the station. (Solving on every frame
+    // made the wings flip between two equally good angles: the panels flickered front/back.)
+    const local = sunDir.clone().applyQuaternion(this.model.quaternion.clone().invert());
+    if (this.trackedLocal && this.trackedLocal.dot(local) > 0.9998) return;
+    this.trackedLocal = local; this.trackedSun = sunDir.clone();
+    const shown = this.joints.map((j) => (j.target ? j.node.quaternion.clone() : null));
     const q = new THREE.Quaternion(), pq = new THREE.Quaternion(), ax = new THREE.Vector3(), n = new THREE.Vector3();
     const score = (j) => {
       j.node.updateMatrixWorld(true);
-      return Math.abs(n.copy(j.normal).transformDirection(j.panel.matrixWorld).dot(sunDir));
+      // signed: always the same face (the cells) towards the sun. With the absolute value each wing
+      // picked front or back at random, and neighbouring wings showed different faces.
+      return CELL_SIDE * n.copy(j.normal).transformDirection(j.panel.matrixWorld).dot(sunDir);
     };
     for (const j of this.joints) {
       j.node.quaternion.copy(j.base);
@@ -136,13 +157,18 @@ export class ISS {
       const axLocal = ax.clone().applyQuaternion(pq.invert()).normalize();
       const apply = (a) => { j.node.quaternion.copy(q.setFromAxisAngle(axLocal, a)).multiply(j.base); };
       let best = 0, bestScore = -1;
-      const probe = (a) => { apply(a); const sc = j.kind === 'alpha' ? this.alphaScore(j, score) : score(j); if (sc > bestScore) { bestScore = sc; best = a; } };
+      // a wing that already has an angle keeps to it: turning far (flipping over) must pay off clearly
+      const stay = (a) => (j.angle == null ? 0 : 0.06 * (1 - Math.cos(a - j.angle)));
+      const probe = (a) => { apply(a); const sc = (j.kind === 'alpha' ? this.alphaScore(j, score) : score(j)) - stay(a); if (sc > bestScore) { bestScore = sc; best = a; } };
       for (let k = 0; k < 36; k++) probe(k * Math.PI / 18);
       const coarse = best;
       for (let k = -5; k <= 5; k++) probe(coarse + k * Math.PI / 180 * 2);
       apply(best);
+      j.angle = best; j.target = j.node.quaternion.clone();
       j.node.updateMatrixWorld(true);
     }
+    // joints that were already showing an angle turn there slowly (see pose) instead of jumping
+    this.joints.forEach((j, i) => { if (shown[i]) j.node.quaternion.copy(shown[i]); });
   }
 
   // An alpha joint carries several wings: rate it by how well their best beta angle could face the sun,
@@ -163,6 +189,13 @@ export class ISS {
   async load() {
     if (this.loading || Date.now() < this.retryAt) return;
     this.loading = true;
+    // The ISS views must not wait for CelesTrak (up to 10 s when the request hangs): if the live
+    // orbit is not there after 1.5 s, the bundled one steps in until it arrives.
+    const useBundled = async () => {
+      if (this.satrec) return;
+      try { const t = await fetch('data/iss.tle').then((r) => r.text()); if (!this.satrec) this.useTLE(t, false); } catch { /* no orbit, no ISS */ }
+    };
+    const standIn = setTimeout(useBundled, 1500);
     try {
       // Give up after 10 s (a hanging request must not keep the ISS away), and only accept a real
       // orbit: when CelesTrak limits requests it answers with a text message instead of a TLE.
@@ -175,10 +208,9 @@ export class ISS {
     } catch {
       this.failures++;
       this.retryAt = Date.now() + Math.min(120, 2 ** (this.failures - 1)) * 60 * 1000;
-      if (!this.satrec) {
-        try { this.useTLE(await fetch('data/iss.tle').then((r) => r.text()), false); } catch { /* no orbit, no ISS */ }
-      }
+      await useBundled();
     } finally {
+      clearTimeout(standIn);
       this.loading = false;
     }
   }
@@ -231,8 +263,9 @@ export class ISS {
     }
 
     // In Earth's shadow?  (cylinder approximation is fine at 400 km)
-    const s = this.pos.dot(sunDir);
-    this.inShadow = s < 0 && this.pos.lengthSq() - s * s < 1;
+    const s = this.pos.dot(sunDir), d = Math.sqrt(Math.max(0, this.pos.lengthSq() - s * s));
+    this.lit = s >= 0 ? 1 : THREE.MathUtils.smoothstep(d, 0.996, 1.004);   // soft edge, no hard switch
+    this.inShadow = this.lit < 0.5;
     return true;
   }
 
@@ -285,13 +318,27 @@ export class ISS {
       this.model.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(back, u, side));
       this.model.updateMatrixWorld(true);
       this.trackSun(sunDir);
+      for (const j of this.joints) if (j.target && !j.node.quaternion.equals(j.target)) j.node.quaternion.rotateTowards(j.target, 0.004);
     }
+    // Three reasons for the station to look dark: it is in Earth's shadow, the Earth below is in
+    // night (no light from underneath), or the camera looks at its side away from the sun. In a
+    // dawn-dusk orbit it stays sunlit for days while flying along the terminator, lit from the side.
+    const lit = this.lit, night = 1 - lit, S = THREE.MathUtils.smoothstep;
+    const e = this.pos.clone().normalize().dot(sunDir);               // sun height over the ground below
+    const dark = Math.max(night, 1 - S(e, -0.1, 0.12));               // 1 = night below
+    const camDir = this.camera.position.clone().normalize();
+    const back = THREE.MathUtils.clamp((0.5 - camDir.dot(sunDir)) / 0.8, 0, 1);   // 1 = camera on the unlit side
     this.sunLight.position.copy(sunDir).multiplyScalar(1000);
-    this.sunLight.intensity = this.inShadow ? 0 : 4.5;
-    this.fill.intensity = this.inShadow ? 0.08 : 0.35;
+    this.sunLight.intensity = 4.5 * lit;
+    this.fill.intensity = 0.35 + 0.45 * dark;
     this.earthLight.position.copy(u).multiplyScalar(-1);     // sky colour comes from below
     // Die Tagseite der Erde darunter hellt die Station spürbar auf
-    this.earthLight.intensity = this.inShadow ? 0.06 : 0.4 + 1.4 * Math.max(0, this.pos.clone().normalize().dot(sunDir));
+    this.earthLight.intensity = lit * (0.4 + 1.4 * Math.max(0, e)) + 0.15 * night;
+    // Weiches Licht von der Kamera her und die eigenen Lampen der Station (nicht naturgetreu)
+    this.nightLight.position.copy(camDir).addScaledVector(u, 0.5);
+    this.nightLight.intensity = 3.8 * Math.max(night, back * (0.3 + 0.7 * dark));
+    this.lamps.quaternion.copy(this.model.quaternion);
+    for (const l of this.lamps.children) l.intensity = 4000 * dark;
   }
 }
 
