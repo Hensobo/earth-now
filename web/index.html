@@ -1591,7 +1591,8 @@ const milkyMat = new THREE.ShaderMaterial({
       // mit bloßem Auge ist er ein schwacher Schimmer). Das ohnehin dunkle Band weiter außen bleibt, wie es ist.
       float warm = smoothstep(0.0, 0.2588, g.x / max(length(g.xy), 1e-4));   // nur im Umkreis von 90° Länge um das Zentrum, voll ab 75°
       float m = max(c.r, max(c.g, c.b));
-      c *= mix(1.0, 0.1294 / (m + 0.3), warm);
+      // Außen nur die hellsten Flecken sanft auf das Niveau der gedämpften Mitte deckeln; alles Dunklere bleibt unverändert.
+      c *= mix(pow(1.0 + pow(m / 0.11, 4.0), -0.25), 0.1294 / (m + 0.3), warm);
       gl_FragColor = vec4(c * strength, 1.0);
       #include <colorspace_fragment>
     }`,
