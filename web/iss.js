@@ -125,19 +125,16 @@ export class ISS {
       this.model = new THREE.Group();
       this.model.add(root);
       this.scene.add(this.model);
-      // Lit windows: the Cupola and the modules that have windows. The real windows mostly face Earth
-      // and would be hidden from the two cameras above the station, so this is a small warm glow at
-      // each of these modules that shows from every side (not the exact window positions).
+      // Lit windows: only the Cupola, whose seven windows face Earth, at its real place under the
+      // station. From the two cameras above the station it is hidden, as it would be.
       this.windows = [];
-      const glow = glowTexture(), b = new THREE.Box3(), c = new THREE.Vector3();
-      this.model.updateMatrixWorld(true);
-      for (const [name, size] of [['Cupola', 4.2], ['USLab', 2.6], ['JEM_PM', 2.6], ['Zvezda_SM', 2.6], ['MLM', 2.6]]) {
-        const node = root.getObjectByName(name);
-        if (!node) continue;
-        b.setFromObject(node).getCenter(c);
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
-        sp.position.copy(c);
-        sp.scale.setScalar(size);
+      const cupola = root.getObjectByName('Cupola');
+      if (cupola) {
+        this.model.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(cupola), c = b.getCenter(new THREE.Vector3());
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+        sp.position.set(c.x, b.min.y, c.z);                  // −y = towards Earth
+        sp.scale.setScalar(3.5);
         this.model.add(sp); this.windows.push(sp);
       }
       this.trackedSun = this.trackedLocal = null;
