@@ -26,12 +26,13 @@ img = cv2.imread(os.path.join(src, 'milkyway_2020_4k.exr'), cv2.IMREAD_UNCHANGED
 assert img.shape[:2] == (2048, 4096), img.shape
 lum = img.mean(axis=2)
 print('linear: min %.5f  median %.5f  p99 %.5f  max %.5f' % (lum.min(), np.median(lum), np.percentile(lum, 99), lum.max()))
-white = np.percentile(lum, 99.9)                       # the brightest clouds near the galactic centre reach white
+knee = np.percentile(lum, 99)                          # above this the curve flattens, so the galactic centre keeps its detail instead of clipping
 # Takes out the grain of single faint stars (the stars come from the catalogue). Wraps around in right ascension.
 pad = 16
-img = cv2.GaussianBlur(np.concatenate([img[:, -pad:], img, img[:, :pad]], axis=1), (0, 0), 2.4)[:, pad:-pad]
-out = np.clip(img / white, 0, 1) ** (1 / 2.2)          # display gamma
-cv2.imwrite(os.path.join(root, 'web/textures/milkyway.jpg'), (out * 255 + 0.5).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 82])
+img = cv2.GaussianBlur(np.concatenate([img[:, -pad:], img, img[:, :pad]], axis=1), (0, 0), 1.8)[:, pad:-pad]
+x = img / knee
+out = np.clip(x / (1 + x) * 1.25, 0, 1) ** (1 / 2.2)   # soft shoulder, then display gamma
+cv2.imwrite(os.path.join(root, 'web/textures/milkyway.jpg'), (out * 255 + 0.5).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95])
 
 # --- Stars ---
 stars = []

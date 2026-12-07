@@ -1572,7 +1572,7 @@ const milkyMat = new THREE.ShaderMaterial({
     void main() {
       // Die Karte hat die Rektaszension nach links wachsend (Blick von innen), die Kugel die Länge nach rechts: spiegeln.
       vec3 c = texture2D(map, vec2(1.0 - vUv.x, vUv.y)).rgb;
-      c = max(c - 0.13, 0.0) / 0.87;                           // Grundrauschen der Karte abziehen: abseits der Milchstraße bleibt der Himmel schwarz
+      c = pow(max(c - 0.20, 0.0) / 0.80, vec3(1.5));                           // Grundrauschen der Karte abziehen: abseits der Milchstraße bleibt der Himmel schwarz
       gl_FragColor = vec4(c * strength, 1.0);
       #include <colorspace_fragment>
     }`,
@@ -1605,7 +1605,7 @@ function updateStars(date) {
   const deep = THREE.MathUtils.smoothstep(-cd, 0.3, 0.7);        // die Milchstraße braucht es noch dunkler
   starMat.uniforms.exposure.value = 2.2 + 26 * dark;             // Tag: Sterne bis etwa 3 mag, Nacht: alle
   starMat.uniforms.px.value = renderer.getPixelRatio();
-  milkyMat.uniforms.strength.value = 0.24 * deep;
+  milkyMat.uniforms.strength.value = 0.15 * deep;
   milky.visible = deep > 0.01 && !!milkyMat.uniforms.map.value;
   if (dark > 0.01 && !milkyAsked) {                              // erst laden, wenn sie zum ersten Mal gebraucht wird
     milkyAsked = true;
