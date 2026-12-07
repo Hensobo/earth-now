@@ -1765,7 +1765,7 @@ function updateStars(date) {
   const deep = THREE.MathUtils.smoothstep(-cd, 0.3, 0.7);        // die Milchstraße braucht es noch dunkler
   starMat.uniforms.exposure.value = 2.2 + 58 * dark;             // Tag: Sterne bis etwa 3 mag, Nacht: alle
   starMat.uniforms.px.value = renderer.getPixelRatio();
-  milkyMat.uniforms.strength.value = 0.024 * deep;
+  milkyMat.uniforms.strength.value = 0.011 * deep;         // ein schwacher Schimmer hinter den Sternen, wie mit bloßem Auge
   milky.visible = deep > 0.01 && !!milkyMat.uniforms.map.value;
   if (dark > 0.01 && !milkyAsked) {                              // erst laden, wenn sie zum ersten Mal gebraucht wird
     milkyAsked = true;
