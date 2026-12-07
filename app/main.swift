@@ -354,6 +354,8 @@ struct EarthConfig: Codable, Equatable {
     /// International Space Station: marker and its orbit
     var iss: Bool = true
     var issPath: Bool = true
+    /// Constellation figures with their names, and markers for deep-sky objects
+    var skyLabels: Bool = false
 
     var currentBody: Planet { body ?? .earth }
 
@@ -366,7 +368,7 @@ struct EarthConfig: Codable, Equatable {
         lat = v(.lat, d.lat); lon = v(.lon, d.lon); place = v(.place, d.place); zoom = v(.zoom, d.zoom)
         pitch = v(.pitch, d.pitch); heading = v(.heading, d.heading); tilt = v(.tilt, d.tilt); fov = v(.fov, d.fov)
         x = v(.x, d.x); y = v(.y, d.y); fps = v(.fps, d.fps); hud = v(.hud, d.hud); clouds = v(.clouds, d.clouds)
-        fx = v(.fx, d.fx); aurora3d = v(.aurora3d, d.aurora3d); detail = v(.detail, d.detail); iss = v(.iss, d.iss); issPath = v(.issPath, d.issPath)
+        fx = v(.fx, d.fx); aurora3d = v(.aurora3d, d.aurora3d); detail = v(.detail, d.detail); iss = v(.iss, d.iss); issPath = v(.issPath, d.issPath); skyLabels = v(.skyLabels, d.skyLabels)
     }
 
     var json: String {
@@ -906,6 +908,8 @@ struct SettingsView: View {
             if store.config.currentBody == .earth {
                 Toggle(L("Show the ISS (live position)"), isOn: $store.config.iss)
                 if store.config.iss { Toggle(L("Show its orbit"), isOn: $store.config.issPath) }
+                Toggle(L("Show constellations & deep-sky objects"), isOn: $store.config.skyLabels)
+                    .help(L("Draws the constellation figures with their names and marks nebulae, star clusters and galaxies"))
             }
             if [.earth, .jupiter, .saturn].contains(store.config.currentBody) {
                 // Without planets (version 1.1) this switch only shows or hides Earth's auroras.

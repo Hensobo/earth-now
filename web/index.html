@@ -52,6 +52,7 @@ import { ISS } from './iss.js';
 //            motion=iss-chase: Kamera fliegt hinter der ISS her, Horizont voraus
 //            motion=iss-above: Kamera schwebt über der ISS und folgt ihr
 //            motion=earth-moon: Erde und Mond zusammen, aus großer Entfernung (echte Größen und Abstände)
+//   skyLabels  Sternbilder (Linien und Namen) und Deep-Sky-Objekte beschriften (0/1)
 //   transparent=1  ohne Sterne und Hintergrund (für die Website, die Erde liegt über der Seitenfarbe)
 //   sunoff   im sun-Modus: Kamera so viele Grad östlich des Sonnenpunkts (-90 = Tag/Nacht-Grenze in der Mitte)
 //   dpr      maximale Pixeldichte (0 = automatisch)
@@ -61,7 +62,7 @@ const P = new URLSearchParams(location.search);
 const cfg = {
   body: 'earth', motion: 'orbit', speed: 0.4, lat: 28, lon: 10, place: '',
   zoom: 0.62, pitch: 0, heading: 0, tilt: 18, fov: 30, x: 0, y: 0,
-  fps: 30, hud: false, clouds: 'live', warp: 1, fx: true, aurora3d: false, detail: 'standard', ultraBase: '', iss: true, issPath: true, sunoff: -55, dpr: 0,
+  fps: 30, hud: false, clouds: 'live', warp: 1, fx: true, aurora3d: false, detail: 'standard', ultraBase: '', iss: true, issPath: true, skyLabels: false, sunoff: -55, dpr: 0,
   ...(window.__initialConfig || {}),
 };
 for (const [k, v] of P) {
@@ -1608,6 +1609,150 @@ if (!TRANSPARENT) {
     requestRender();
   }).catch(() => { /* ohne Sterne geht es auch */ });
 }
+
+// --- Himmelsbeschriftung ------------------------------------------------------
+// Sternbilder (Linien von Stern zu Stern, Namen) und Deep-Sky-Objekte (Zeichen und Name) aus data/sky.json
+// (design/stars/labels.py). Die Linien liegen wie die Sterne auf der Himmelskugel; die Schrift ist ein einziges
+// Netz aus Rechtecken mit fester Größe am Bildschirm, alle Texte stehen in einer gemeinsamen Textur.
+const skyLines = new THREE.LineSegments(new THREE.BufferGeometry(),
+  new THREE.LineBasicMaterial({ color: 0x7f9bd0, transparent: true, opacity: 0, depthWrite: false }));
+skyLines.frustumCulled = false; skyLines.visible = false;
+const labelMat = new THREE.ShaderMaterial({
+  uniforms: { atlas: { value: null }, viewport: { value: new THREE.Vector2(1, 1) }, opacity: { value: 0 } },
+  transparent: true, depthWrite: false,
+  vertexShader: `
+    attribute vec3 dir; attribute vec4 rect, box, tint;       // Ort am Himmel, Ausschnitt der Textur, Rechteck in Bildschirmpunkten, Farbe
+    uniform vec2 viewport; varying vec2 vUv; varying vec4 vTint;
+    void main() {
+      vUv = rect.xy + position.xy * rect.zw; vTint = tint;
+      vec4 p = projectionMatrix * modelViewMatrix * vec4(dir, 1.0);
+      p.xy += (box.xy + position.xy * box.zw) * 2.0 / viewport * p.w;
+      gl_Position = p;
+    }`,
+  fragmentShader: `
+    uniform sampler2D atlas; uniform float opacity; varying vec2 vUv; varying vec4 vTint;
+    void main() {
+      float a = texture2D(atlas, vUv).r * vTint.a * opacity;
+      if (a < 0.004) discard;
+      gl_FragColor = vec4(vTint.rgb, a);
+    }`,
+});
+const skyLabels = new THREE.Mesh(new THREE.InstancedBufferGeometry(), labelMat);
+skyLabels.frustumCulled = false; skyLabels.visible = false; skyLabels.renderOrder = 5;
+sky.add(skyLines, skyLabels);
+let skyAsked = false, skyTexts = null;                             // skyTexts: die Schriften in der Reihenfolge ihres Vorrangs
+function buildSkyLabels(data) {
+  const lang = navigator.language.toLowerCase(), zh = lang.startsWith('zh'), de = !zh && lang.startsWith('de');
+  const R = 400, v = new THREE.Vector3();
+  const seg = [];
+  for (const [, c] of data.lines) for (let i = 0; i + 3 < c.length; i += 2) {
+    latLonToVec(c[i + 1], c[i], v).multiplyScalar(R); seg.push(v.x, v.y, v.z);
+    latLonToVec(c[i + 3], c[i + 2], v).multiplyScalar(R); seg.push(v.x, v.y, v.z);
+  }
+  skyLines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3));
+
+  // Was beschriftet wird: Namen der Sternbilder (mittig), je Objekt ein Zeichen und rechts daneben sein Name
+  const S = 2, FONT = '-apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", sans-serif';
+  const items = [];
+  for (const [ra, dec, rank, la, deName, zhName] of data.names) {
+    items.push({ ra, dec, text: zh ? zhName : (de ? deName : la).toUpperCase(), font: `600 ${(zh ? 11 : 9.5) * S}px ${FONT}`, track: zh ? 0.1 : 0.16,
+      centre: true, tint: [0.56, 0.68, 0.92, [0, 0.95, 0.8, 0.62][rank]], order: rank * 10 });
+  }
+  for (const [ra, dec, kind, mag, desig, en, deName] of data.dso) {
+    const name = zh ? (desig ? '' : en) : de ? deName : en;
+    items.push({ ra, dec, mark: kind, tint: [0.9, 0.82, 0.66, 0.85] });
+    const text = [desig, name].filter(Boolean).join(' ');
+    if (text) items.push({ ra, dec, text, font: `500 ${9.5 * S}px ${FONT}`, track: 0.03, tint: [0.9, 0.82, 0.66, name ? 0.85 : 0.6], order: (name ? 15 : 35) + mag * 0.1 });
+  }
+  // Textur: weiße Schrift auf Schwarz, nur ein Kanal
+  const cv = document.createElement('canvas'), g = cv.getContext('2d'), W = 2048, PAD = 3, MARK = 15 * S;
+  const widthOf = (it) => { g.font = it.font; let w = 0; for (const ch of it.text) w += g.measureText(ch).width + it.track * parseFloat(it.font.split(' ')[1]); return Math.ceil(w); };
+  let x = PAD, y = PAD, rowH = 0;
+  const marks = {};
+  for (const it of items) {
+    if (it.mark && marks[it.mark]) { Object.assign(it, marks[it.mark]); continue; }
+    it.w = it.mark ? MARK : widthOf(it) + 2; it.h = it.mark ? MARK : Math.ceil(parseFloat(it.font.split(' ')[1]) * 1.5);
+    if (x + it.w + PAD > W) { x = PAD; y += rowH + PAD; rowH = 0; }
+    it.x = x; it.y = y; x += it.w + PAD; rowH = Math.max(rowH, it.h);
+    if (it.mark) marks[it.mark] = { x: it.x, y: it.y, w: it.w, h: it.h, drawn: true };
+  }
+  cv.width = W; cv.height = y + rowH + PAD;
+  g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
+  g.fillStyle = g.strokeStyle = '#fff'; g.textBaseline = 'middle'; g.lineWidth = 1.1 * S;
+  for (const it of items) {
+    if (it.drawn) continue;
+    const cx = it.x + it.w / 2, cy = it.y + it.h / 2, r = 4.2 * S;
+    if (it.mark === 'oc') { g.setLineDash([2.2 * S, 1.6 * S]); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); g.setLineDash([]); }      // offener Sternhaufen: gestrichelter Kreis
+    else if (it.mark === 'gc') { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.moveTo(cx - r, cy); g.lineTo(cx + r, cy); g.moveTo(cx, cy - r); g.lineTo(cx, cy + r); g.stroke(); }   // Kugelsternhaufen: Kreis mit Kreuz
+    else if (it.mark === 'gal') { g.beginPath(); g.ellipse(cx, cy, r * 1.25, r * 0.6, -0.5, 0, 7); g.stroke(); }                            // Galaxie: Ellipse
+    else if (it.mark === 'neb') { g.strokeRect(cx - r * 0.85, cy - r * 0.85, r * 1.7, r * 1.7); }                                           // Nebel: Quadrat
+    else if (it.mark === 'pos') { g.beginPath(); g.moveTo(cx - r, cy); g.lineTo(cx + r, cy); g.moveTo(cx, cy - r); g.lineTo(cx, cy + r); g.stroke(); }
+    else { g.font = it.font; let tx = it.x + 1; for (const ch of it.text) { g.fillText(ch, tx, cy); tx += g.measureText(ch).width + it.track * parseFloat(it.font.split(' ')[1]); } }
+  }
+  for (const k in marks) for (const it of items) if (it.mark === k) Object.assign(it, { x: marks[k].x, y: marks[k].y, w: marks[k].w, h: marks[k].h });
+  const t = new THREE.CanvasTexture(cv);
+  t.format = THREE.RedFormat; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+  labelMat.uniforms.atlas.value = t;
+
+  const n = items.length, dir = new Float32Array(n * 3), rect = new Float32Array(n * 4), box = new Float32Array(n * 4), tint = new Float32Array(n * 4);
+  items.forEach((it, i) => {
+    it.i = i; it.dir = latLonToVec(it.dec, it.ra).multiplyScalar(R);
+    dir.set([it.dir.x, it.dir.y, it.dir.z], i * 3);
+    rect.set([it.x / W, 1 - (it.y + it.h) / cv.height, it.w / W, it.h / cv.height], i * 4);
+    it.box = [it.mark || it.centre ? -it.w / S / 2 : 8, -it.h / S / 2, it.w / S, it.h / S];
+    box.set(it.box, i * 4); tint.set(it.tint, i * 4);
+  });
+  const geo = skyLabels.geometry;
+  geo.setIndex([0, 1, 2, 0, 2, 3]);
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3));
+  for (const [k, a, sz] of [['dir', dir, 3], ['rect', rect, 4], ['box', box, 4], ['tint', tint, 4]]) geo.setAttribute(k, new THREE.InstancedBufferAttribute(a, sz));
+  geo.instanceCount = n;
+  skyTexts = items.filter((it) => it.text).sort((a, b) => a.order - b.order);
+  requestRender();
+}
+const _skyM = new THREE.Matrix4(), _skyV = new THREE.Vector4(), _skyP = new THREE.Vector3();
+function updateSkyLabels(dark) {
+  const wanted = cfg.skyLabels && shownBody === 'earth' && !TRANSPARENT;
+  if (wanted && !skyAsked) {
+    skyAsked = true;
+    fetch('data/sky.json').then((r) => r.json()).then(buildSkyLabels).catch(() => { skyAsked = false; });
+  }
+  const on = wanted && !!skyTexts;
+  skyLines.visible = skyLabels.visible = on;
+  if (!on) return;
+  const k = 0.5 + 0.5 * dark;                                     // über der Tagseite zurückhaltender: dort sind auch nur die hellsten Sterne zu sehen
+  skyLines.material.opacity = 0.34 * k;
+  labelMat.uniforms.opacity.value = k;
+  labelMat.uniforms.viewport.value.set(innerWidth, innerHeight);
+  // Schriften, die sich überdecken würden, weichen der wichtigeren. Verdeckt die Erde den Ort, zählt die Schrift nicht mit.
+  sky.updateMatrixWorld(); camera.updateMatrixWorld();
+  _skyM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(sky.matrixWorld);
+  // Eine Schrift, die der Erdrand anschneiden würde, entfällt ganz: geprüft an Anfang, Mitte und Ende.
+  const tint = skyLabels.geometry.attributes.tint, taken = [], c = camera.position, cc = c.lengthSq() - 1.03;
+  const behindEarth = (x, y) => {
+    _skyP.set(x / (innerWidth / 2), y / (innerHeight / 2), 0.5).unproject(camera).sub(c).normalize();
+    const b = c.dot(_skyP);
+    return b < 0 && b * b - cc > 0;
+  };
+  for (const it of skyTexts) {
+    let show = false;
+    _skyV.set(it.dir.x, it.dir.y, it.dir.z, 1).applyMatrix4(_skyM);
+    if (_skyV.w > 0) {
+      const px = (_skyV.x / _skyV.w) * innerWidth / 2 + it.box[0], py = (_skyV.y / _skyV.w) * innerHeight / 2 + it.box[1];
+      const x0 = px - 4, y0 = py - 2, x1 = px + it.box[2] + 4, y1 = py + it.box[3] + 2;
+      if (x1 > -innerWidth / 2 && x0 < innerWidth / 2 && y1 > -innerHeight / 2 && y0 < innerHeight / 2) {
+        const ym = (y0 + y1) / 2;
+        if (!behindEarth(x0, ym) && !behindEarth((x0 + x1) / 2, ym) && !behindEarth(x1, ym)) {
+          show = !taken.some((t) => x0 < t[2] && x1 > t[0] && y0 < t[3] && y1 > t[1]);
+          if (show) taken.push([x0, y0, x1, y1]);
+        }
+      }
+    }
+    tint.array[it.i * 4 + 3] = show ? it.tint[3] : 0;
+  }
+  tint.needsUpdate = true;
+}
+
 let milkyAsked = false;
 function updateStars(date) {
   // Ein Stern mit Rektaszension a steht über der Länge a − Sternzeit
@@ -1630,6 +1775,7 @@ function updateStars(date) {
     milkyMat.uniforms.wide.value = grey(loader.load('textures/milkyway-wide.jpg', ready));
     milkyMat.uniforms.tint.value = plain(loader.load('textures/milkyway-tint.jpg', ready));
   }
+  updateSkyLabels(dark);
 }
 
 // --- Kamera ------------------------------------------------------------------

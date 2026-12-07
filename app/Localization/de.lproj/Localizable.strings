@@ -106,6 +106,8 @@
 "Whole Globe" = "Ganze Kugel";
 "Show the ISS (live position)" = "ISS anzeigen (Live-Position)";
 "Show its orbit" = "Ihre Flugbahn anzeigen";
+"Show constellations & deep-sky objects" = "Sternbilder & Deep-Sky-Objekte anzeigen";
+"Draws the constellation figures with their names and marks nebulae, star clusters and galaxies" = "Zeichnet die Sternbilder mit ihren Namen und markiert Nebel, Sternhaufen und Galaxien";
 "Aurora & storm animations" = "Polarlichter & Sturm-Animationen";
 "Show auroras (live from NOAA)" = "Polarlichter anzeigen (live von NOAA)";
 "3D auroras (uses more graphics power)" = "3D-Polarlichter (braucht mehr Grafikleistung)";

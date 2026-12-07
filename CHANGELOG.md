@@ -20,6 +20,13 @@ The Earth, even more alive: auroras, the space station and sharper detail.
   NASA's 3D model, solar arrays turning to the Sun like the real ones.
 - **Two ISS views.** *ISS Chase* follows the station with Earth's horizon ahead. *Above the ISS*
   floats high above it as it crosses continents and oceans.
+- **A real night sky.** About 9,000 stars from the Yale Bright Star Catalogue at their real
+  positions, with their real brightness and colour, and the Milky Way from NASA's Deep Star Maps
+  behind them. The sky turns with the Earth, and over the night side the faint stars and the Milky
+  Way come out.
+- **Constellations and deep-sky objects.** A new switch draws the figures of the 88 constellations
+  with their names and marks the Messier objects and other bright nebulae, star clusters and
+  galaxies. Off by default.
 - **When to look up.** The info line shows when the ISS will next be visible from your place with
   the naked eye, and how high it will climb.
 - **Texture detail.** *High* shows the night lights and clouds in 8K (sharper, uses more graphics
@@ -28,7 +35,8 @@ The Earth, even more alive: auroras, the space station and sharper detail.
   removed again.
 - **Simplified Chinese**, translated by [@WDMoonMoonBird](https://github.com/WDMoonMoonBird) (#12).
   The texts that are new in 1.1 are still shown in English there.
-- New switches in the settings: *Show the ISS*, *Show its orbit*, *Show auroras* and *3D auroras*.
+- New switches in the settings: *Show the ISS*, *Show its orbit*, *Show constellations & deep-sky
+  objects*, *Show auroras* and *3D auroras*.
 - The time & sun position overlay now also shows the aurora activity (Kp).
 - **Support Earth Now…** in the menu opens the Ko-fi page, if you'd like to chip in.
 
@@ -40,7 +48,9 @@ The Earth, even more alive: auroras, the space station and sharper detail.
 - If CelesTrak can't be reached, the app uses the ISS orbit that shipped with it and tries again
   later.
 - Your settings from version 1.0 are kept.
-- Credits: aurora data from NOAA SWPC, ISS model from NASA, ISS orbit from CelesTrak.
+- Credits: aurora data from NOAA SWPC, ISS model from NASA, ISS orbit from CelesTrak, stars from
+  the Yale Bright Star Catalogue, Milky Way from NASA's Scientific Visualization Studio,
+  constellations and deep-sky objects from d3-celestial.
 
 [1.1.0]: https://github.com/Hensobo/earth-now/releases/tag/v1.1.0
 

@@ -42,6 +42,10 @@ where the big storms are. It's calm, it's real, and it barely touches your batte
   Switch on *3D auroras* and they stand up as curtains above the horizon.
 - 🛰️ **The ISS, live.** The space station's real position and orbit, shown with NASA's 3D model
   (the solar arrays track the Sun), plus two views: *ISS Chase* and *Above the ISS*.
+- ✨ **A real night sky.** The stars sit where they really are, from the Yale Bright Star Catalogue,
+  with NASA's Milky Way behind them. Over the night side the faint ones come out. Switch on
+  *Constellations & deep-sky objects* and the constellation figures, their names and more than 120
+  nebulae, star clusters and galaxies are marked.
 - 👀 **When to look up.** The info line tells you when the ISS is next visible from your place.
 - 🔍 **Sharper textures.** *High* shows night lights and clouds in 8K. *Ultra* adds NASA's
   full-resolution maps around the place you look at (a detail pack of about 33 MB, downloaded once).
@@ -128,7 +132,8 @@ In the settings you can:
 - choose the **motion** and the orbit **speed**,
 - switch **clouds** between live, static and off, show the **time & sun position**, and turn on
   **maximum quality** (60 fps, full resolution),
-- show or hide the **ISS**, its orbit and the **auroras**, turn on **3D auroras**, and choose the
+- show or hide the **ISS**, its orbit, the **auroras** and the **constellations & deep-sky objects**,
+  turn on **3D auroras**, and choose the
   **texture detail** (Standard, High or Ultra).
 
 ## FAQ
@@ -181,6 +186,7 @@ web/index.html        renderer (three.js / WebGL shaders, sun position, auroras)
 web/planets.js        planet & Moon positions and rotation (tests: web/tests/run.sh)
 web/iss.js            ISS: orbit (SGP4), marker, NASA 3D model, camera views
 web/models/iss.glb    NASA's ISS model, reduced (design/iss)
+web/data/             stars, constellations and deep-sky objects (design/stars), bundled ISS orbit
 web/textures/         NASA Earth textures (8K day, 4K night) and helper maps
 site/                 website (GitHub Pages)
 design/               app icon and marketing images
@@ -202,7 +208,9 @@ the [Code of Conduct](CODE_OF_CONDUCT.md). Security issues: [SECURITY.md](SECURI
 Earth imagery: **NASA Earth Observatory** (Blue Marble, Black Marble). Live clouds:
 [matteason/live-cloud-maps](https://github.com/matteason/live-cloud-maps) – *contains modified
 EUMETSAT data*. ISS model: NASA. ISS orbit: [CelesTrak](https://celestrak.org). Aurora nowcast and
-activity: NOAA SWPC. 3D:
+activity: NOAA SWPC. Stars: Yale Bright Star Catalogue. Milky Way: NASA/GSFC Scientific
+Visualization Studio. Constellations and deep-sky objects:
+[d3-celestial](https://github.com/ofrohn/d3-celestial) (BSD). 3D:
 [three.js](https://threejs.org), SGP4: [satellite.js](https://github.com/shashwatak/satellite-js)
 (both MIT). Full details in [CREDITS.md](CREDITS.md).
 
