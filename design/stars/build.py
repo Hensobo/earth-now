@@ -11,7 +11,9 @@ Downloads (not kept in the repository):
                         http://tdc-www.harvard.edu/catalogs/bsc5.dat.gz
 
 Output:
-  web/textures/milkyway.jpg  the Milky Way's glow, 8192x4096, slightly smoothed and tone-mapped for display
+  web/textures/milkyway.jpg       the Milky Way's glow, brightness only, 8192x4096, slightly smoothed and tone-mapped for display
+  web/textures/milkyway-tint.jpg  its colour, 1024x512 (the colour changes slowly across the sky, the detail is in the brightness;
+                                  one fine grey map and one small colour map need a fifth of the graphics memory of one fine colour map)
   web/data/stars.bin         Float32 x 4 per star: right ascension (deg), declination (deg), V magnitude, B-V (J2000)
 """
 import gzip, os, struct, sys
@@ -32,7 +34,12 @@ pad = 32
 img = cv2.GaussianBlur(np.concatenate([img[:, -pad:], img, img[:, :pad]], axis=1), (0, 0), 2.2)[:, pad:-pad]
 x = img / knee
 out = np.clip(x / (1 + x) * 1.25, 0, 1) ** (1 / 2.2)   # soft shoulder, then display gamma
-cv2.imwrite(os.path.join(root, 'web/textures/milkyway.jpg'), (out * 255 + 0.5).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 92])
+# Brightness = the strongest channel, colour = the picture divided by it. The renderer multiplies the two again.
+small = cv2.resize(out, (1024, 512), interpolation=cv2.INTER_AREA)
+peak = small.max(axis=2, keepdims=True)
+tint = np.where(peak > 4 / 255, small / np.maximum(peak, 1e-6), 1.0)
+cv2.imwrite(os.path.join(root, 'web/textures/milkyway.jpg'), (out.max(axis=2) * 255 + 0.5).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 92])
+cv2.imwrite(os.path.join(root, 'web/textures/milkyway-tint.jpg'), (tint * 255 + 0.5).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444])
 
 # --- Stars ---
 stars = []

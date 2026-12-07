@@ -1563,15 +1563,18 @@ const starMat = new THREE.ShaderMaterial({
     }`,
 });
 const milkyMat = new THREE.ShaderMaterial({
-  uniforms: { map: { value: null }, strength: { value: 0 } },
+  uniforms: { map: { value: null }, tint: { value: null }, strength: { value: 0 } },
   // nicht transparent: so wird sie vor allem anderen gezeichnet und die Erde verdeckt sie
   side: THREE.BackSide, depthWrite: false, depthTest: false,
   vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `
-    uniform sampler2D map; uniform float strength; varying vec2 vUv;
+    uniform sampler2D map, tint; uniform float strength; varying vec2 vUv;
     void main() {
       // Die Karte hat die Rektaszension nach links wachsend (Blick von innen), die Kugel die Länge nach rechts: spiegeln.
-      vec3 c = texture2D(map, vec2(1.0 - vUv.x, vUv.y)).rgb;
+      // Feine Helligkeit (ein Kanal, 8192x4096) mal grobe Farbe (1024x512): ein Fünftel des Grafikspeichers einer feinen Farbkarte.
+      vec2 uv = vec2(1.0 - vUv.x, vUv.y);
+      vec3 c = texture2D(map, uv).r * texture2D(tint, uv).rgb;
+      c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));   // sRGB -> linear
       c = pow(max(c - 0.20, 0.0) / 0.80, vec3(1.5));                           // Grundrauschen der Karte abziehen: abseits der Milchstraße bleibt der Himmel schwarz
       gl_FragColor = vec4(c * strength, 1.0);
       #include <colorspace_fragment>
@@ -1609,9 +1612,12 @@ function updateStars(date) {
   milky.visible = deep > 0.01 && !!milkyMat.uniforms.map.value;
   if (dark > 0.01 && !milkyAsked) {                              // erst laden, wenn sie zum ersten Mal gebraucht wird
     milkyAsked = true;
-    const t = loader.load('textures/milkyway.jpg', () => requestRender());
-    t.colorSpace = THREE.SRGBColorSpace;
-    milkyMat.uniforms.map.value = t;
+    // Ohne Mipmaps: die Karte wird am Bildschirm immer vergrößert, nie verkleinert.
+    const plain = (t) => { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
+    let n = 0; const ready = () => { if (++n === 2) { milkyMat.uniforms.map.value = t; requestRender(); } };
+    const t = plain(loader.load('textures/milkyway.jpg', ready));
+    t.format = THREE.RedFormat;
+    milkyMat.uniforms.tint.value = plain(loader.load('textures/milkyway-tint.jpg', ready));
   }
 }
 
