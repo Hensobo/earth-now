@@ -174,6 +174,8 @@ export function subsolarOfDate(date) {
   return { lat: dec, lon: wrap180(ra - gmstDeg(d)) };
 }
 const gmstDeg = (d) => ((18.697374558 + 24.06570982441908 * d) % 24) * 15;
+/** Greenwich mean sidereal time in degrees: the right ascension that stands over longitude 0. */
+export const gmstDegOfDate = (date) => ((gmstDeg(date.getTime() / 86400000 + 2440587.5 - 2451545.0) % 360) + 360) % 360;
 const wrap180 = (a) => ((a % 360) + 540) % 360 - 180;
 
 /**

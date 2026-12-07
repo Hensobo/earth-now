@@ -1,4 +1,4 @@
-import { bodyState, heliocentricLongitude, moonFromEarth, subsolarOfDate } from './planets.mjs';  // copied from ../planets.js by run.sh
+import { bodyState, heliocentricLongitude, moonFromEarth, subsolarOfDate, gmstDegOfDate } from './planets.mjs';  // copied from ../planets.js by run.sh
 const DEG = Math.PI / 180;
 // V1 formula for comparison
 function subsolarV1(date) {
@@ -16,6 +16,13 @@ const ang = (a, b) => { // angle between two lat/lon directions
 const wrap = (x) => ((x % 360) + 540) % 360 - 180;
 let fails = 0; const check = (label, val, max) => { const ok = Math.abs(val) <= max; if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}: ${val.toFixed(2)} (max ${max})`); };
 
+// Sky orientation: sidereal time at J2000.0 (Astronomical Almanac: 18h 41m 50.5s = 280.46 deg), and the Sun,
+// seen among the stars at its right ascension, must stand over the sub-solar point the Earth view uses.
+check('GMST at J2000.0 minus 280.46 deg', wrap(gmstDegOfDate(new Date('2000-01-01T12:00:00Z')) - 280.46), 0.01);
+{
+  const d = new Date('2026-03-20T14:46:00Z'), s = subsolarOfDate(d);   // March equinox 2026: the Sun at r.a. 0
+  check('Longitude under r.a. 0 at the March equinox 2026 vs sub-solar longitude', wrap(-gmstDegOfDate(d) - s.lon), 0.1);
+}
 for (const t of ['2026-03-20T12:00:00Z', '2026-06-21T06:00:00Z', '2026-11-04T21:00:00Z', '2030-01-01T00:00:00Z']) {
   const d = new Date(t), a = bodyState('earth', d).sun, b = subsolarV1(d);
   check(`Earth subsolar vs V1 ${t}`, ang(a, b), 0.5);
