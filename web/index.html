@@ -1587,9 +1587,9 @@ const milkyMat = new THREE.ShaderMaterial({
       vec3 c = mix(texture2D(wide, uv).r, texture2D(map, gu).r, inBand) * k;
       c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));   // sRGB -> linear
       c = pow(max(c - 0.20, 0.0) / 0.80, vec3(1.5));                           // Grundrauschen der Karte abziehen: abseits der Milchstraße bleibt der Himmel schwarz
-      // Die warmen, hellen Wolken rund um das Zentrum der Milchstraße stark dämpfen (als helle Fläche wirken sie wie
-      // Bewölkung; mit bloßem Auge sind sie ein schwacher Schimmer). Die bläulichen, dunklen Teile des Bandes bleiben, wie sie sind.
-      float warm = smoothstep(0.0, 0.12, k.r - k.b) * smoothstep(0.0, 0.2588, g.x / max(length(g.xy), 1e-4));   // nur im Umkreis von 90° Länge um das Zentrum, voll ab 75°; das Band weiter außen bleibt unberührt
+      // Den hellen Teil der Milchstraße rund um ihr Zentrum stark dämpfen (als helle Fläche wirkt er wie Bewölkung;
+      // mit bloßem Auge ist er ein schwacher Schimmer). Das ohnehin dunkle Band weiter außen bleibt, wie es ist.
+      float warm = smoothstep(0.0, 0.2588, g.x / max(length(g.xy), 1e-4));   // nur im Umkreis von 90° Länge um das Zentrum, voll ab 75°
       float m = max(c.r, max(c.g, c.b));
       c *= mix(1.0, 0.1294 / (m + 0.3), warm);
       gl_FragColor = vec4(c * strength, 1.0);
