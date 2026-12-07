@@ -1549,14 +1549,14 @@ const starMat = new THREE.ShaderMaterial({
       vLum = lum;
       float t = clamp((star.y + 0.3) / 2.0, 0.0, 1.0);        // blauweiß (B-V -0.3) bis orangerot (1.7)
       vCol = mix(mix(vec3(0.70, 0.80, 1.0), vec3(1.0, 0.97, 0.92), smoothstep(0.0, 0.45, t)), vec3(1.0, 0.72, 0.45), smoothstep(0.45, 1.0, t));
-      gl_PointSize = px * (1.6 + 1.1 * log2(1.0 + max(lum - 0.6, 0.0)));   // überbelichtete Sterne werden größer statt heller
+      gl_PointSize = px * (1.7 + 1.0 * log2(1.0 + max(lum - 0.6, 0.0)));   // überbelichtete Sterne werden größer statt heller
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
     }`,
   fragmentShader: `
     varying vec3 vCol; varying float vLum;
     void main() {
       float d = length(gl_PointCoord - 0.5) * 2.0;
-      float a = (1.0 - smoothstep(0.35, 1.0, d)) * clamp(pow(vLum, 0.75), 0.0, 1.0);
+      float a = (1.0 - smoothstep(0.35, 1.0, d)) * clamp(pow(vLum, 0.7), 0.0, 1.0);
       if (a < 0.012) discard;
       gl_FragColor = vec4(vCol * a, 1.0);
       #include <colorspace_fragment>
@@ -1603,9 +1603,9 @@ function updateStars(date) {
   const cd = shownBody === 'sun' ? 1 : _look.copy(camera.position).normalize().dot(sunDir);
   const dark = THREE.MathUtils.smoothstep(-cd, 0.08, 0.5);       // 0 = Tagseite/Dämmerung, 1 = tiefe Nacht
   const deep = THREE.MathUtils.smoothstep(-cd, 0.3, 0.7);        // die Milchstraße braucht es noch dunkler
-  starMat.uniforms.exposure.value = 2.2 + 26 * dark;             // Tag: Sterne bis etwa 3 mag, Nacht: alle
+  starMat.uniforms.exposure.value = 2.2 + 58 * dark;             // Tag: Sterne bis etwa 3 mag, Nacht: alle
   starMat.uniforms.px.value = renderer.getPixelRatio();
-  milkyMat.uniforms.strength.value = 0.15 * deep;
+  milkyMat.uniforms.strength.value = 0.085 * deep;
   milky.visible = deep > 0.01 && !!milkyMat.uniforms.map.value;
   if (dark > 0.01 && !milkyAsked) {                              // erst laden, wenn sie zum ersten Mal gebraucht wird
     milkyAsked = true;
