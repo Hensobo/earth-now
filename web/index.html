@@ -1563,17 +1563,26 @@ const starMat = new THREE.ShaderMaterial({
     }`,
 });
 const milkyMat = new THREE.ShaderMaterial({
-  uniforms: { map: { value: null }, tint: { value: null }, strength: { value: 0 } },
+  uniforms: { map: { value: null }, wide: { value: null }, tint: { value: null }, strength: { value: 0 } },
   // nicht transparent: so wird sie vor allem anderen gezeichnet und die Erde verdeckt sie
   side: THREE.BackSide, depthWrite: false, depthTest: false,
   vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `
-    uniform sampler2D map, tint; uniform float strength; varying vec2 vUv;
+    uniform sampler2D map, wide, tint; uniform float strength; varying vec2 vUv;
     void main() {
       // Die Karte hat die Rektaszension nach links wachsend (Blick von innen), die Kugel die Länge nach rechts: spiegeln.
-      // Feine Helligkeit (ein Kanal, 8192x4096) mal grobe Farbe (1024x512): ein Fünftel des Grafikspeichers einer feinen Farbkarte.
+      // Feine Helligkeit (ein Kanal) mal grobe Farbe (1024x512). Fein gespeichert ist nur das Band der Milchstraße in
+      // galaktischen Koordinaten (Breite −52° bis +23.9375°, 8192x1728); außerhalb liegen nur wenige kleine Objekte,
+      // für die eine grobe Karte des ganzen Himmels reicht. Zusammen ein Zehntel des Grafikspeichers einer feinen Farbkarte.
       vec2 uv = vec2(1.0 - vUv.x, vUv.y);
-      vec3 c = texture2D(map, uv).r * texture2D(tint, uv).rgb;
+      float ra = (0.5 - uv.x) * 6.28318531, de = (uv.y - 0.5) * 3.14159265;
+      vec3 e = vec3(cos(de) * cos(ra), cos(de) * sin(ra), sin(de));
+      vec3 g = vec3(dot(e, vec3(-0.0548755604, -0.8734370902, -0.4838350155)),     // äquatorial (J2000) -> galaktisch
+                    dot(e, vec3(0.4941094279, -0.4448296300, 0.7469822445)),
+                    dot(e, vec3(-0.8676661490, -0.1980763734, 0.4559837762)));
+      vec2 gu = vec2(atan(g.y, g.x) / 6.28318531 + 0.5, (degrees(asin(clamp(g.z, -1.0, 1.0))) + 52.0) / 75.9375);
+      float inBand = smoothstep(0.0, 0.013, gu.y) * (1.0 - smoothstep(0.987, 1.0, gu.y));   // Rand über etwa 1° einblenden
+      vec3 c = mix(texture2D(wide, uv).r, texture2D(map, gu).r, inBand) * texture2D(tint, uv).rgb;
       c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));   // sRGB -> linear
       c = pow(max(c - 0.20, 0.0) / 0.80, vec3(1.5));                           // Grundrauschen der Karte abziehen: abseits der Milchstraße bleibt der Himmel schwarz
       gl_FragColor = vec4(c * strength, 1.0);
@@ -1614,9 +1623,11 @@ function updateStars(date) {
     milkyAsked = true;
     // Ohne Mipmaps: die Karte wird am Bildschirm immer vergrößert, nie verkleinert.
     const plain = (t) => { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
-    let n = 0; const ready = () => { if (++n === 2) { milkyMat.uniforms.map.value = t; requestRender(); } };
-    const t = plain(loader.load('textures/milkyway.jpg', ready));
-    t.format = THREE.RedFormat;
+    const grey = (t) => { t.format = THREE.RedFormat; return plain(t); };
+    let n = 0; const ready = () => { if (++n === 3) { milkyMat.uniforms.map.value = t; requestRender(); } };
+    const t = grey(loader.load('textures/milkyway.jpg', ready));
+    t.wrapS = THREE.RepeatWrapping;                                // rundherum in galaktischer Länge
+    milkyMat.uniforms.wide.value = grey(loader.load('textures/milkyway-wide.jpg', ready));
     milkyMat.uniforms.tint.value = plain(loader.load('textures/milkyway-tint.jpg', ready));
   }
 }

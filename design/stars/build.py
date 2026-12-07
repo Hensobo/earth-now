@@ -11,7 +11,10 @@ Downloads (not kept in the repository):
                         http://tdc-www.harvard.edu/catalogs/bsc5.dat.gz
 
 Output:
-  web/textures/milkyway.jpg       the Milky Way's glow, brightness only, 8192x4096, slightly smoothed and tone-mapped for display
+  web/textures/milkyway.jpg       the Milky Way's glow, brightness only, slightly smoothed and tone-mapped for display.
+                                  Only the band that holds it: galactic longitude across (centre in the middle), galactic
+                                  latitude -52 to +23.9375 deg up, 8192x1728, the same scale as the 8192x4096 map of the whole sky
+  web/textures/milkyway-wide.jpg  the brightness of the whole sky, 2048x1024, for the few small objects outside the band
   web/textures/milkyway-tint.jpg  its colour, 1024x512 (the colour changes slowly across the sky, the detail is in the brightness;
                                   one fine grey map and one small colour map need a fifth of the graphics memory of one fine colour map)
   web/data/stars.bin         Float32 x 4 per star: right ascension (deg), declination (deg), V magnitude, B-V (J2000)
@@ -38,7 +41,26 @@ out = np.clip(x / (1 + x) * 1.25, 0, 1) ** (1 / 2.2)   # soft shoulder, then dis
 small = cv2.resize(out, (1024, 512), interpolation=cv2.INTER_AREA)
 peak = small.max(axis=2, keepdims=True)
 tint = np.where(peak > 4 / 255, small / np.maximum(peak, 1e-6), 1.0)
-cv2.imwrite(os.path.join(root, 'web/textures/milkyway.jpg'), (out.max(axis=2) * 255 + 0.5).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 92])
+bright = out.max(axis=2)
+cv2.imwrite(os.path.join(root, 'web/textures/milkyway-wide.jpg'), (cv2.resize(bright, (2048, 1024), interpolation=cv2.INTER_AREA) * 255 + 0.5).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95])
+# The band in galactic coordinates. Everything bright outside it is the size of a star cluster.
+H, W = bright.shape
+B0, BH = -52.0, 1728                                    # lowest latitude and rows; index.html has the same numbers
+GAL = np.array([[-0.0548755604, -0.8734370902, -0.4838350155],     # equatorial (J2000) -> galactic
+                [0.4941094279, -0.4448296300, 0.7469822445],
+                [-0.8676661490, -0.1980763734, 0.4559837762]])
+l = np.radians(((np.arange(W) + 0.5) / W - 0.5) * 360)[None, :]
+b = np.radians(B0 + (1 - (np.arange(BH) + 0.5) / BH) * BH * 180 / H)[:, None]
+g = np.stack([np.cos(b) * np.cos(l), np.cos(b) * np.sin(l), np.sin(b) * np.ones_like(l)])
+e = np.tensordot(GAL.T, g, 1)
+ra, dec = np.arctan2(e[1], e[0]), np.arcsin(np.clip(e[2], -1, 1))
+P = 8                                                   # padding: around in right ascension, over the poles to the other side
+padded = np.concatenate([np.roll(bright[:P][::-1], W // 2, axis=1), bright, np.roll(bright[-P:][::-1], W // 2, axis=1)])
+padded = np.concatenate([padded[:, -P:], padded, padded[:, :P]], axis=1)
+mx = (((0.5 - ra / (2 * np.pi)) % 1) * W - 0.5 + P).astype(np.float32)
+my = ((0.5 - dec / np.pi) * H - 0.5 + P).astype(np.float32)
+band = np.clip(cv2.remap(padded, mx, my, cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REPLICATE), 0, 1)
+cv2.imwrite(os.path.join(root, 'web/textures/milkyway.jpg'), (band * 255 + 0.5).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 92])
 cv2.imwrite(os.path.join(root, 'web/textures/milkyway-tint.jpg'), (tint * 255 + 0.5).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 95, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444])
 
 # --- Stars ---
