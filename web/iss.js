@@ -330,15 +330,16 @@ export class ISS {
     const back = THREE.MathUtils.clamp((0.5 - camDir.dot(sunDir)) / 0.8, 0, 1);   // 1 = camera on the unlit side
     this.sunLight.position.copy(sunDir).multiplyScalar(1000);
     this.sunLight.intensity = 4.5 * lit;
-    this.fill.intensity = 0.35 + 0.45 * dark;
+    this.fill.intensity = (0.35 + 0.45 * dark) * lit + 0.22 * night;
     this.earthLight.position.copy(u).multiplyScalar(-1);     // sky colour comes from below
     // Die Tagseite der Erde darunter hellt die Station spürbar auf
     this.earthLight.intensity = lit * (0.4 + 1.4 * Math.max(0, e)) + 0.15 * night;
     // Weiches Licht von der Kamera her und die eigenen Lampen der Station (nicht naturgetreu)
     this.nightLight.position.copy(camDir).addScaledVector(u, 0.5);
-    this.nightLight.intensity = 3.8 * Math.max(night, back * (0.3 + 0.7 * dark));
+    // in Earth's shadow much less: there the station should stay a dim shape, not a lit model
+    this.nightLight.intensity = 3.8 * lit * back * (0.3 + 0.7 * dark) + 0.9 * night;
     this.lamps.quaternion.copy(this.model.quaternion);
-    for (const l of this.lamps.children) l.intensity = 4000 * dark;
+    for (const l of this.lamps.children) l.intensity = 4000 * dark * lit + 900 * night;
   }
 }
 
