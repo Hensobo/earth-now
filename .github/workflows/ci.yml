@@ -140,6 +140,9 @@ jobs:
           iss-dark en dark top iss-chase
           earth-bottom en dark bottom -
           zh-Hans-light zh-Hans light top -
+          video-iss-off en dark bottom video-iss-off
+          video-3d-on en dark bottom video-3d-on
+          video-ultra en dark bottom video-ultra
           EOF
           rm -f shots/dmg-desktop.png shots/desktop-en-dark.png shots/desktop-en-bottom.png shots/desktop-de-light.png shots/desktop-earth-bottom.png
           ls -la shots
