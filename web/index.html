@@ -1586,9 +1586,11 @@ const milkyMat = new THREE.ShaderMaterial({
       vec3 c = mix(texture2D(wide, uv).r, texture2D(map, gu).r, inBand) * texture2D(tint, uv).rgb;
       c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));   // sRGB -> linear
       c = pow(max(c - 0.20, 0.0) / 0.80, vec3(1.5));                           // Grundrauschen der Karte abziehen: abseits der Milchstraße bleibt der Himmel schwarz
-      // Die hellen Wolken der Milchstraße stark dämpfen, die dunklen Teile bleiben, wie sie sind: als helle Fläche
-      // wirkt sie wie Bewölkung. Die hellste Stelle ist nur noch wenig heller als die mittleren Teile.
-      c /= max(c.r, max(c.g, c.b)) + 0.3;
+      // Nur die hellen Wolken der Milchstraße dämpfen: als helle Fläche wirken sie wie Bewölkung. Bis zur Schwelle
+      // bleibt alles, wie es ist (die dunklen, braunen Teile); darüber läuft die Helligkeit weich gegen einen Deckel.
+      float m = max(c.r, max(c.g, c.b));
+      float f = m < 0.22 ? m : 0.22 + 0.05 * (1.0 - exp(-(m - 0.22) / 0.05));
+      c *= f / max(m, 0.0001);
       gl_FragColor = vec4(c * strength, 1.0);
       #include <colorspace_fragment>
     }`,
@@ -1765,7 +1767,7 @@ function updateStars(date) {
   const deep = THREE.MathUtils.smoothstep(-cd, 0.3, 0.7);        // die Milchstraße braucht es noch dunkler
   starMat.uniforms.exposure.value = 2.2 + 58 * dark;             // Tag: Sterne bis etwa 3 mag, Nacht: alle
   starMat.uniforms.px.value = renderer.getPixelRatio();
-  milkyMat.uniforms.strength.value = 0.011 * deep;         // ein schwacher Schimmer hinter den Sternen, wie mit bloßem Auge
+  milkyMat.uniforms.strength.value = 0.085 * deep;
   milky.visible = deep > 0.01 && !!milkyMat.uniforms.map.value;
   if (dark > 0.01 && !milkyAsked) {                              // erst laden, wenn sie zum ersten Mal gebraucht wird
     milkyAsked = true;
