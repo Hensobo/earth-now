@@ -28,7 +28,7 @@ const server = createServer(async (req, res) => {
 const base = `http://localhost:${server.address().port}`;
 
 // The views show live auroras: fetch NOAA's nowcast first and render at its "Observation Time"
-// (the six pictures on the site were made with the data of 2026-12-06T23:07Z, rendered at 23:05Z):
+// (the pictures on the site were made with the data of 2026-12-10T22:38Z, rendered at that time):
 //   curl https://services.swpc.noaa.gov/json/ovation_aurora_latest.json -o web/tests/fixtures/live-tmp.json
 //   OVATION_TIME=<Observation Time> node design/marketing/render.mjs   (delete live-tmp.json afterwards)
 const views = [
@@ -36,17 +36,19 @@ const views = [
   ['close-up', 'motion=fixed&lat=60&lon=20&zoom=2.2&pitch=20&y=-0.35&tilt=0&iss=0&aurora3d=1'],
   ['horizon-aurora', 'motion=fixed&lat=58&lon=5&zoom=4.2&pitch=66&heading=5&fov=50&tilt=0&iss=0&aurora3d=1'],
   ['city-lights', 'motion=fixed&lat=42&lon=10&zoom=4.2&pitch=66&heading=350&fov=50&tilt=0&iss=0&aurora3d=1'],
-  // side-view and far-out show the ISS orbit: pick a time at which the station and its "ISS" label are in the
-  // picture (the committed ones: both at 2026-12-06T23:05Z). The places follow the oval and the daylight of that hour.
+  // side-view and far-out show the ISS orbit as it was at that time (live orbit data from CelesTrak).
   ['side-view', 'motion=fixed&lat=62&lon=-22&zoom=1.25&tilt=20&x=0.55&iss=1&aurora3d=1'],
   ['far-out', 'motion=fixed&lat=45&lon=-60&zoom=0.3&tilt=18&iss=1&aurora3d=0'],
 ];
-// Made by hand with the same settings, not by this script:
-//   planets/aurora.jpg    same NOAA data and time: lat=57&lon=-14&zoom=3.5&pitch=62&heading=10&fov=45&iss=0&aurora3d=1
-//   views/place-day.jpg   a summer noon for bright daylight: time=2026-06-21T10:30:00Z&lat=42&lon=12&zoom=2.0&pitch=30&heading=0&fov=50&tilt=0&iss=0
-//   views/night-sky.jpg   live NOAA data at the moment of rendering (2026-12-10T19:33Z), no time parameter:
-//                         detail=high&motion=fixed&lat=20&lon=60&zoom=0.45&tilt=18&x=0.45&skyLabels=1&iss=0&aurora3d=0
-//   views/live-clouds.jpg clouds=live at the moment of rendering (2026-12-06T23:18Z): lat=-30&lon=160&zoom=1.5&tilt=0&y=-0.2&iss=0
+// Made by hand with the same settings (and the same NOAA data and time unless noted), not by this script:
+//   planets/aurora.jpg     lat=52&lon=-30&zoom=3.5&pitch=62&heading=0&fov=45&iss=0&aurora3d=1
+//   planets/iss-chase.jpg  motion=iss-chase, live orbit data from CelesTrak
+//   planets/iss-above.jpg  motion=iss-above, live orbit data from CelesTrak
+//   planets/iss-orbit.jpg  motion=fixed&lat=10&lon=120&zoom=0.62&tilt=18&iss=1&aurora3d=0, live orbit data from CelesTrak
+//   views/place-day.jpg    a summer noon for bright daylight, auroras off: time=2026-06-21T10:30:00Z&lat=42&lon=12&zoom=2.0&pitch=30&heading=0&fov=50&tilt=0&iss=0&fx=0
+//   views/live-clouds.jpg  clouds=live at the moment of rendering (2026-12-10T22:50Z), no time parameter: lat=-30&lon=160&zoom=1.5&tilt=0&y=-0.2&iss=0
+//   views/night-sky.jpg    live NOAA data at the moment of rendering (2026-12-10T19:33Z), no time parameter:
+//                          detail=high&motion=fixed&lat=20&lon=60&zoom=0.45&tilt=18&x=0.45&skyLabels=1&iss=0&aurora3d=0
 
 // Planets: desktop-sized renders and square portraits (for the line-up banner)
 const planetViews = [

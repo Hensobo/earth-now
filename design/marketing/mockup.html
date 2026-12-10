@@ -86,7 +86,7 @@ const folder = (c1, c2) => `<svg viewBox="0 0 62 52"><path d="M3 8a4 4 0 0 1 4-4
 
 function menubar(menuOpen) {
   return `<div class="menubar"><span class="app">Finder</span><span>File</span><span>Edit</span><span>View</span><span>Go</span><span>Window</span><span>Help</span>
-    <div class="right"><div class="status ${menuOpen ? 'on' : ''}">${globe}</div><span>Mon 7 Dec&nbsp;&nbsp;00:05</span></div></div>`;
+    <div class="right"><div class="status ${menuOpen ? 'on' : ''}">${globe}</div><span>Thu 10 Dec&nbsp;&nbsp;23:38</span></div></div>`;
 }
 
 function menu(right) {
@@ -99,7 +99,7 @@ function menu(right) {
     <div class="sep"></div><div class="header">Motion</div>
     ${it('Orbit')}${it('Stay Above Place')}${it('Follow the Sun', { on: 1 })}
     <div class="sep"></div>${it('Open at Login', { on: 1 })}${it('Reload', { kbd: '⌘R' })}
-    <div class="sep"></div>${it('About Earth Now')}${it('Check for Updates…')}${it('Quit Earth Now', { kbd: '⌘Q' })}
+    <div class="sep"></div>${it('About Earth Now')}${it('Check for Updates…')}${it('Support Earth Now…')}${it('Quit Earth Now', { kbd: '⌘Q' })}
   </div>`;
 }
 
