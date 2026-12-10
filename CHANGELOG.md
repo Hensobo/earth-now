@@ -4,6 +4,20 @@ All notable changes to Earth Now are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-12-10
+
+### Changed
+- The settings window now shows which version is installed, at the bottom. Until now this was only
+  in *About Earth Now*.
+- The credits in the settings window and in *About Earth Now* name the sources of the stars, the
+  Milky Way and the constellations.
+
+### Fixed
+- 3D auroras were cut off in a straight line at the bottom of the picture when the camera flew low
+  with a steep tilt.
+
+[1.1.1]: https://github.com/Hensobo/earth-now/releases/tag/v1.1.1
+
 ## [1.1.0] - 2026-12-10
 
 The Earth, even more alive: auroras, the space station and sharper detail.

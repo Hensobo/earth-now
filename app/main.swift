@@ -16,6 +16,8 @@ import WebKit
 
 /// Localized UI string (English source, see app/Localization).
 func L(_ key: String) -> String { NSLocalizedString(key, comment: "") }
+/// The installed version, as in Info.plist (written by build.sh from the VERSION file)
+let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
 
 /// Version 1.1 is Earth only (auroras, ISS, sharper textures). The Moon, the Sun and the planets
 /// are built but hidden until version 2.0, which turns this on.
@@ -931,11 +933,20 @@ struct SettingsView: View {
                 get: { store.config.fps == 60 }, set: { store.config.fps = $0 ? 60 : 30 }))
         } header: { Text(L("Display")) } footer: {
             // Credits (EUMETSAT requires this notice when its cloud data is shown)
-            Text(showsPlanets
-                 ? L("Earth imagery: NASA Blue Marble & Black Marble · Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data · Planets & Moon: Solar System Scope (CC BY 4.0) · Sun: NASA/SDO · Aurora: NOAA SWPC · ISS: NASA, orbit from CelesTrak · 3D: three.js")
-                 : L("Earth imagery: NASA Blue Marble & Black Marble · Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data · Aurora: NOAA SWPC · ISS: NASA, orbit from CelesTrak · 3D: three.js"))
-                .font(.caption2).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(showsPlanets
+                     ? L("Earth imagery: NASA Blue Marble & Black Marble · Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data · Planets & Moon: Solar System Scope (CC BY 4.0) · Sun: NASA/SDO · Aurora: NOAA SWPC · ISS: NASA, orbit from CelesTrak · 3D: three.js")
+                     : L("Earth imagery: NASA Blue Marble & Black Marble · Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data · Aurora: NOAA SWPC · ISS: NASA, orbit from CelesTrak · 3D: three.js"))
+                    .font(.caption2).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(L("Stars: Yale Bright Star Catalogue. Milky Way: NASA/Goddard SVS, Gaia DR2: ESA/Gaia/DPAC. Constellations and deep-sky objects: d3-celestial (BSD 3-Clause)."))
+                    .font(.caption2).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                // Which version is installed (also in "About Earth Now"): needed to compare with "Check for Updates…"
+                Text("Earth Now " + appVersion)
+                    .font(.caption2).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 
@@ -1189,9 +1200,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func showAbout() {
         NSApp.activate(ignoringOtherApps: true)
         NSApp.orderFrontStandardAboutPanel(options: [
-            .credits: NSAttributedString(string: showsPlanets
+            .credits: NSAttributedString(string: (showsPlanets
                 ? L("Earth imagery: NASA Earth Observatory. Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data. Planet and Moon textures: Solar System Scope (CC BY 4.0). Sun: NASA/SDO and the AIA, EVE and HMI science teams. ISS model: NASA. 3D: three.js (MIT).")
-                : L("Earth imagery: NASA Earth Observatory. Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data. Aurora: NOAA SWPC. ISS model: NASA, orbit from CelesTrak. 3D: three.js (MIT)."),
+                : L("Earth imagery: NASA Earth Observatory. Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data. Aurora: NOAA SWPC. ISS model: NASA, orbit from CelesTrak. 3D: three.js (MIT).")) + " " + L("Stars: Yale Bright Star Catalogue. Milky Way: NASA/Goddard SVS, Gaia DR2: ESA/Gaia/DPAC. Constellations and deep-sky objects: d3-celestial (BSD 3-Clause)."),
                                          attributes: [.font: NSFont.systemFont(ofSize: 11)]),
         ])
     }
