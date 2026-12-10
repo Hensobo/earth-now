@@ -992,11 +992,19 @@ const auroraMapMat = new THREE.ShaderMaterial({
 const auroraMapScene = new THREE.Scene(), auroraMapCam = new THREE.Camera();
 auroraMapScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), auroraMapMat));
 let auroraMapAt = -1;
-function updateAuroraMap(sec) {   // ~15 Mal pro Sekunde genügt: das Muster bewegt sich langsam
-  if (auroraMapAt >= 0 && sec - auroraMapAt < 1 / 15 && sec >= auroraMapAt) return;
+let auroraMapHemis = 0;   // welche Hälften der Mustertextur aktuell sind: 1 = Nord, 2 = Süd, 3 = beide
+function updateAuroraMap(sec, hemis = 3) {   // ~15 Mal pro Sekunde genügt: das Muster bewegt sich langsam
+  // Kommt ein Pol neu ins Bild, sofort rechnen, sonst stünde dort kurz ein altes Muster.
+  if (auroraMapAt >= 0 && sec - auroraMapAt < 1 / 15 && sec >= auroraMapAt && (hemis & ~auroraMapHemis) === 0) return;
   auroraMapAt = sec;
+  auroraMapHemis = hemis;
   auroraMapMat.uniforms.time.value = sec;
   const prev = renderer.getRenderTarget();
+  // Die Textur ist der teuerste Teil der 3D-Polarlichter. Meist ist nur ein Pol im Bild: dann nur dessen Hälfte rechnen
+  // (Nord liegt in der unteren Hälfte, Süd in der oberen; 2 Zeilen Zugabe für den Filter an der Naht).
+  auroraMapRT.scissorTest = hemis !== 3;
+  if (hemis === 1) auroraMapRT.scissor.set(0, 0, AURORA_MAP_W, AURORA_MAP_ROWS + 2);
+  if (hemis === 2) auroraMapRT.scissor.set(0, AURORA_MAP_ROWS - 2, AURORA_MAP_W, AURORA_MAP_ROWS + 2);
   renderer.setRenderTarget(auroraMapRT);
   renderer.render(auroraMapScene, auroraMapCam);
   renderer.setRenderTarget(prev);
@@ -1033,18 +1041,58 @@ const auroraCompMat = new THREE.ShaderMaterial({
 });
 const auroraCompScene = new THREE.Scene();
 auroraCompScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), auroraCompMat));
-function renderAurora3d() {
+// Bildausschnitt, in dem gerade Polarlicht liegen kann (NDC, -1..1), oder null, wenn keines im Bild ist.
+// Der Raymarch kostet je Bildpunkt viel; so läuft er nur dort, wo es etwas zu sehen gibt.
+const AURORA_BOX = P.get('aurorabox') !== '0';
+const _bq = new THREE.Vector3(), _bc = new THREE.Vector3(), auroraBox = { x0: 0, y0: 0, x1: 0, y1: 0, hemis: 3 };
+const AURORA_FULL = { x0: -1, y0: -1, x1: 1, y1: 1, hemis: 3 };
+function auroraScreenBox() {
+  let x0 = 2, y0 = 2, x1 = -2, y1 = -2, hemis = 0;
+  const poleN = earthAuroraMat.uniforms.poleN.value;
+  camera.updateMatrixWorld();   // die Kamera wurde in diesem Bild schon bewegt, gezeichnet ist aber noch nicht
+  _bc.copy(camera.position).normalize();
+  for (const q of ovationSpots) {
+    if (q.dot(_bc) < -0.25 || q.dot(sunDir) > 0.12) continue;   // Rückseite (bis knapp hinter den Rand) und Tagseite
+    for (const r of [1, AURORA_R1]) {
+      _bq.copy(q).multiplyScalar(r).project(camera);
+      if (_bq.z > 1) continue;
+      if (_bq.x < x0) x0 = _bq.x; if (_bq.x > x1) x1 = _bq.x;
+      if (_bq.y < y0) y0 = _bq.y; if (_bq.y > y1) y1 = _bq.y;
+      if (Math.abs(_bq.x) < 1.25 && Math.abs(_bq.y) < 1.25) hemis |= q.dot(poleN) > 0 ? 1 : 2;
+    }
+  }
+  const m = 0.12;   // Rand: die Vorhänge sind gegenüber den Rohdaten etwas verwirbelt, dazu der weiche Schein
+  x0 = Math.max(-1, x0 - m); y0 = Math.max(-1, y0 - m); x1 = Math.min(1, x1 + m); y1 = Math.min(1, y1 + m);
+  if (x1 <= x0 || y1 <= y0 || !hemis) return null;
+  auroraBox.hemis = hemis;
+  auroraBox.x0 = x0; auroraBox.y0 = y0; auroraBox.x1 = x1; auroraBox.y1 = y1;
+  return auroraBox;
+}
+function renderAurora3d(box) {
   const w = Math.max(1, Math.round(innerWidth * AURORA_RES)), h = Math.max(1, Math.round(innerHeight * AURORA_RES));
   if (auroraRT.width !== w || auroraRT.height !== h) auroraRT.setSize(w, h);
   auroraCompMat.uniforms.px.value.set(1 / w, 1 / h);
   const prevColor = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha();
+  auroraRT.scissorTest = false;
   renderer.setRenderTarget(auroraRT);
   renderer.setClearColor(0x000000, 0); renderer.clear(true, false, false);
+  if (box !== AURORA_FULL) {
+    const sx = Math.floor((box.x0 + 1) / 2 * w), sy = Math.floor((box.y0 + 1) / 2 * h);
+    auroraRT.scissor.set(sx - 1, sy - 1, Math.ceil((box.x1 + 1) / 2 * w) - sx + 2, Math.ceil((box.y1 + 1) / 2 * h) - sy + 2);   // je 1 Punkt Zugabe gegen Rundung
+    auroraRT.scissorTest = true;
+    renderer.setRenderTarget(auroraRT);
+  }
   renderer.render(auroraScene, camera);
   renderer.setRenderTarget(null);
   renderer.setClearColor(prevColor, prevAlpha);
   renderer.autoClear = false;
+  if (box !== AURORA_FULL) {   // auch das Einblenden nur in diesem Ausschnitt (CSS-Punkte, Ursprung unten links)
+    const cx = Math.floor((box.x0 + 1) / 2 * innerWidth), cy = Math.floor((box.y0 + 1) / 2 * innerHeight);
+    renderer.setScissor(cx - 1, cy - 1, Math.ceil((box.x1 + 1) / 2 * innerWidth) - cx + 2, Math.ceil((box.y1 + 1) / 2 * innerHeight) - cy + 2);
+    renderer.setScissorTest(true);
+  }
   renderer.render(auroraCompScene, auroraMapCam);
+  renderer.setScissorTest(false);
   renderer.autoClear = true;
 }
 
@@ -1217,7 +1265,9 @@ const _q = new THREE.Vector3(), _r1 = new THREE.Vector3(), _r2 = new THREE.Vecto
 function auroraInView() {
   if (earthAurora.visible || (aurora.visible && shownBody === 'earth')) {
     _cn.copy(camera.position).normalize();
-    return ovationSpots.some((q) => q.dot(_cn) > 0.12 && q.dot(sunDir) < 0.05);
+    // … und liegt es wirklich im Bildausschnitt? (Bei versetzter oder herangezoomter Erde ist das Oval oft außerhalb.)
+    return ovationSpots.some((q) => q.dot(_cn) > 0.12 && q.dot(sunDir) < 0.05 &&
+      (_q.copy(q).multiplyScalar(1.03).project(camera), Math.abs(_q.x) < 1.1 && Math.abs(_q.y) < 1.1));
   }
   if (!aurora.visible) return false;
   const u = auroraMat.uniforms;
@@ -1889,12 +1939,14 @@ function fmtCoord(v, pos, neg) { return `${Math.abs(v).toFixed(1)}° ${v >= 0 ? 
 let paused = false, timer = 0, rafPending = false;
 let lastRender = 0, lastSec = performance.now() / 1000, boostUntil = 0, settling = true;
 const SIDEREAL_DEG_PER_SEC = 360 / 86164;
+const AURORA_FPS = +(P.get('aurorafps') || 12);
 
 function desiredFps() {
   if (settling || performance.now() < boostUntil || issMode()) return cfg.fps;
   // Polarlicht-Vorhänge und Sturmbänder bewegen sich langsam: wenige Bilder pro Sekunde genügen
-  // Polarlichter: 20 fps wirken flüssig; mit „Maximale Qualität“ die volle Bildrate
-  const fxFloor = auroraInView() ? (cfg.fps >= 60 ? cfg.fps : 20) : stormsActive() ? 4 : 0;
+  // Polarlichter: die Vorhänge wandern langsam, 12 fps genügen; mit „Maximale Qualität“ die volle Bildrate.
+  // (20 fps kosteten im Winter, wenn das Nord-Oval ständig im Blick ist, dauerhaft spürbar Grafiklast.)
+  const fxFloor = auroraInView() ? (cfg.fps >= 60 ? cfg.fps : AURORA_FPS) : stormsActive() ? 4 : 0;
   // Erdradius in Gerätepixeln; geneigte Kamera = Oberfläche näher, Bewegung schneller
   const radiusPx = Math.min(cam.zoom, 12) * innerHeight / 2 * renderer.getPixelRatio() * (1 + 2 * Math.sin(cam.pitch * DEG));
   const degPerSec = cfg.motion === 'orbit' ? Math.abs(cfg.speed)
@@ -1951,7 +2003,9 @@ function frame() {
   }
   auroraLayers.forEach((l) => { l.material.uniforms.time.value = sec; });
   earthAuroraMat.uniforms.time.value = sec;
-  if (earthAurora.visible) updateAuroraMap(sec);
+  // Kein Polarlicht im Bildausschnitt: Mustertextur und beide Durchgänge sparen
+  const abox = earthAurora.visible ? (AURORA_BOX ? auroraScreenBox() : AURORA_FULL) : null;
+  if (abox) updateAuroraMap(sec, abox.hemis);
   if (sunMesh.visible) { sunMesh.quaternion.copy(camera.quaternion); sunMat.uniforms.time.value = sec; }
   planetMat.uniforms.flowTime.value = sec / 24;  // eine Strömungsphase dauert 24 s
   // Statische Wolken driften leicht, Live-Wolken bleiben geografisch korrekt
@@ -1990,7 +2044,7 @@ function frame() {
   }
   updateStars(date);
   renderer.render(scene, camera);
-  if (earthAurora.visible) renderAurora3d();
+  if (abox) renderAurora3d(abox);
   if (issMode()) {
     iss.camera.near = issScale > 1 ? 5 : 0.5; iss.camera.far = issScale > 1 ? 2e4 : 2e4; iss.camera.updateProjectionMatrix();
     renderer.autoClear = false;
