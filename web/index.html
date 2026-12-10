@@ -855,7 +855,7 @@ const earthAuroraMat = new THREE.ShaderMaterial({
     auroraTex: { value: null }, mapScale: { value: 1 },
     steps: { value: 56 },   // Abtastschritte: 96 mit „Maximale Qualität“, sonst 56 (schont ältere Macs)
   },
-  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,   // Rückseite: liegt nie vor der Nahebene der Kamera (sonst fehlt bei tiefem Blick unten das Polarlicht)
   vertexShader: /* glsl */`
     varying vec3 vPos;
     void main() { vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
