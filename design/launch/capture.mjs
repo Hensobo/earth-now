@@ -16,7 +16,7 @@ import { extname, join, resolve } from 'node:path';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const root = resolve('.');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.json': 'application/json', '.css': 'text/css', '.woff2': 'font/woff2' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.json': 'application/json', '.css': 'text/css', '.woff2': 'font/woff2', '.gz': 'application/gzip', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
 
 let server, base, browser;
 async function start() {
@@ -30,15 +30,29 @@ async function start() {
     } catch { res.writeHead(404); res.end(); }
   }).listen(0);
   base = `http://localhost:${server.address().port}`;
-  browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  // LAUNCH_GPU=1: real GPU (Metal) instead of SwiftShader. Much faster for the 3D auroras (raymarching),
+  // but not bit-for-bit reproducible between machines.
+  const gpu = process.env.LAUNCH_GPU === '1';
+  browser = await chromium.launch({
+    ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}),
+    args: gpu ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
+              : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  });
 }
 
 export const baseUrl = () => base;
 export async function getBrowser() { await start(); return browser; }
 
-export async function openRenderer({ width, height, scale = 1, query = '' }) {
+export async function openRenderer({ width, height, scale = 1, query = '', cloudFile = '' }) {
   await start();
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
+  // cloudFile: a saved live cloud map (clouds.matteason.co.uk, as the app loads it) is served in place
+  // of the current one, so every frame shows the clouds of one recorded moment
+  if (cloudFile) {
+    const body = await readFile(cloudFile);
+    await page.route('https://clouds.matteason.co.uk/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body, headers: { 'access-control-allow-origin': '*' } }));
+  }
   page.on('pageerror', (e) => console.error('page error:', e.message));
   // fps=60 lifts the renderer's pixel-ratio cap (1.5) so scale 2 supersamples fully
   await page.goto(`${base}/web/index.html?capture=1&motion=fixed&clouds=static&iss=0&issPath=0&fx=0&hud=0&fps=60&${query}`);
