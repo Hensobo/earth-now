@@ -44,6 +44,8 @@ const views = [
 // Made by hand with the same settings, not by this script:
 //   planets/aurora.jpg    same NOAA data and time: lat=57&lon=-14&zoom=3.5&pitch=62&heading=10&fov=45&iss=0&aurora3d=1
 //   views/place-day.jpg   a summer noon for bright daylight: time=2026-06-21T10:30:00Z&lat=42&lon=12&zoom=2.0&pitch=30&heading=0&fov=50&tilt=0&iss=0
+//   views/night-sky.jpg   live NOAA data at the moment of rendering (2026-12-10T19:33Z), no time parameter:
+//                         detail=high&motion=fixed&lat=20&lon=60&zoom=0.45&tilt=18&x=0.45&skyLabels=1&iss=0&aurora3d=0
 //   views/live-clouds.jpg clouds=live at the moment of rendering (2026-12-06T23:18Z): lat=-30&lon=160&zoom=1.5&tilt=0&y=-0.2&iss=0
 
 // Planets: desktop-sized renders and square portraits (for the line-up banner)
