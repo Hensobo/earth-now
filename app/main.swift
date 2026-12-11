@@ -19,9 +19,9 @@ func L(_ key: String) -> String { NSLocalizedString(key, comment: "") }
 /// The installed version, as in Info.plist (written by build.sh from the VERSION file)
 let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
 
-/// Version 1.1 is Earth only (auroras, ISS, sharper textures). The Moon, the Sun and the planets
-/// are built but hidden until version 2.0, which turns this on.
-let showsPlanets = false
+/// The Moon, the Sun and the planets. Version 1.1 was Earth only and had this off;
+/// version 2.0 turns it on. build.sh leaves their textures out of the app while it is off.
+let showsPlanets = true
 
 // MARK: - Configuration (passed to the web page 1:1 as JSON)
 
