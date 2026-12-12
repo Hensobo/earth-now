@@ -85,6 +85,9 @@
 "Saturn" = "Saturn";
 "Uranus" = "Uranus";
 "Neptune" = "Neptun";
+"Pluto" = "Pluto";
+"Sputnik Planitia" = "Sputnik Planitia";
+"Charon Side" = "Charon-Seite";
 "Near Side" = "Vorderseite";
 "Apollo 11" = "Apollo 11";
 "Tycho" = "Tycho";
@@ -132,8 +135,8 @@
 "Sun" = "Sonne";
 "Earth & Moon" = "Erde & Mond";
 "Earth and Moon side by side from far away – real sizes, real distance, real phase." = "Erde und Mond nebeneinander aus großer Entfernung – echte Größen, echter Abstand, echte Phase.";
-"Earth imagery: NASA Blue Marble & Black Marble · Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data · Planets & Moon: Solar System Scope (CC BY 4.0) · Sun: NASA/SDO · Aurora: NOAA SWPC · ISS: NASA, orbit from CelesTrak · 3D: three.js" = "Erdbilder: NASA Blue Marble & Black Marble · Live-Wolken: matteason/live-cloud-maps, contains modified EUMETSAT data · Planeten & Mond: Solar System Scope (CC BY 4.0) · Sonne: NASA/SDO · Polarlichter: NOAA SWPC · ISS: NASA, Bahn von CelesTrak · 3D: three.js";
-"Earth imagery: NASA Earth Observatory. Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data. Planet and Moon textures: Solar System Scope (CC BY 4.0). Sun: NASA/SDO and the AIA, EVE and HMI science teams. ISS model: NASA. 3D: three.js (MIT)." = "Erdbilder: NASA Earth Observatory. Live-Wolken: matteason/live-cloud-maps, contains modified EUMETSAT data. Planeten- und Mondtexturen: Solar System Scope (CC BY 4.0). Sonne: NASA/SDO and the AIA, EVE and HMI science teams. ISS-Modell: NASA. 3D: three.js (MIT).";
+"Earth imagery: NASA Blue Marble & Black Marble · Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data · Planets & Moon: Solar System Scope (CC BY 4.0) · Pluto: NASA/JHUAPL/SwRI · Sun: NASA/SDO · Aurora: NOAA SWPC · ISS: NASA, orbit from CelesTrak · 3D: three.js" = "Erdbilder: NASA Blue Marble & Black Marble · Live-Wolken: matteason/live-cloud-maps, contains modified EUMETSAT data · Planeten & Mond: Solar System Scope (CC BY 4.0) · Pluto: NASA/JHUAPL/SwRI · Sonne: NASA/SDO · Polarlichter: NOAA SWPC · ISS: NASA, Bahn von CelesTrak · 3D: three.js";
+"Earth imagery: NASA Earth Observatory. Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data. Planet and Moon textures: Solar System Scope (CC BY 4.0). Pluto: NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute. Sun: NASA/SDO and the AIA, EVE and HMI science teams. ISS model: NASA. 3D: three.js (MIT)." = "Erdbilder: NASA Earth Observatory. Live-Wolken: matteason/live-cloud-maps, contains modified EUMETSAT data. Planeten- und Mondtexturen: Solar System Scope (CC BY 4.0). Pluto: NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute. Sonne: NASA/SDO and the AIA, EVE and HMI science teams. ISS-Modell: NASA. 3D: three.js (MIT).";
 "Earth imagery: NASA Blue Marble & Black Marble · Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data · Aurora: NOAA SWPC · ISS: NASA, orbit from CelesTrak · 3D: three.js" = "Erdbilder: NASA Blue Marble & Black Marble · Live-Wolken: matteason/live-cloud-maps, contains modified EUMETSAT data · Polarlichter: NOAA SWPC · ISS: NASA, Bahn von CelesTrak · 3D: three.js";
 "Earth imagery: NASA Earth Observatory. Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data. Aurora: NOAA SWPC. ISS model: NASA, orbit from CelesTrak. 3D: three.js (MIT)." = "Erdbilder: NASA Earth Observatory. Live-Wolken: matteason/live-cloud-maps, contains modified EUMETSAT data. Polarlichter: NOAA SWPC. ISS-Modell: NASA, Bahn von CelesTrak. 3D: three.js (MIT).";
 "Stars: Yale Bright Star Catalogue. Milky Way: NASA/Goddard SVS, Gaia DR2: ESA/Gaia/DPAC. Constellations and deep-sky objects: d3-celestial (BSD 3-Clause)." = "Sterne: Yale Bright Star Catalogue. Milchstraße: NASA/Goddard SVS, Gaia DR2: ESA/Gaia/DPAC. Sternbilder und Deep-Sky-Objekte: d3-celestial (BSD 3-Clause).";

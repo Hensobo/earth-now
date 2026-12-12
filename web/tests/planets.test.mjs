@@ -38,6 +38,16 @@ check('Moon phase angle at first quarter - 90', ang(bodyState('moon', q1).sun, b
 let maxLib = 0;
 for (let i = 0; i < 400; i++) { const e = bodyState('moon', new Date(Date.UTC(2026, 0, 1) + i * 86400000 * 0.9)).earth; maxLib = Math.max(maxLib, Math.abs(e.lat), Math.abs(e.lon)); }
 check('Moon libration (sub-Earth point stays near 0/0)', maxLib - 8, 2);
+// Pluto against JPL Horizons (target 999, observer at the Earth's centre, 2026-11-04 21:00 UT):
+// sub-solar point 169.19° E, 60.08° N; sub-Earth point 172.01° E, 59.41° N; heliocentric ecliptic longitude 304.36°;
+// 35.634 AU from the Sun. Horizons shows Pluto as seen from Earth, 297.58 light minutes earlier.
+{
+  const t = Date.parse('2026-11-04T21:00:00Z'), p = bodyState('pluto', new Date(t - 297.58 * 60000));
+  check('Pluto sub-solar point vs JPL Horizons (deg)', ang(p.sun, { lat: 60.077, lon: 169.186 }), 0.3);
+  check('Pluto sub-Earth point vs JPL Horizons (deg)', ang(p.earth, { lat: 59.408, lon: 172.011 }), 0.3);
+  check('Pluto heliocentric longitude vs JPL Horizons (deg)', wrap(heliocentricLongitude('pluto', new Date(t)) - 304.363), 0.1);
+  check('Pluto distance from the Sun vs JPL Horizons (AU)', p.sunDistance - 35.634, 0.02);
+}
 const st = bodyState('mars', new Date('2026-11-04T21:00:00Z'));
 console.log('Mars now: sub-solar', st.sun, 'sub-Earth', st.earth, 'Earth distance AU', st.earthDistance.toFixed(3));
 // Solar eclipse 2026-08-12 ~17:46 UTC, greatest eclipse near 65.2° N, 25.2° W: the Moon must sit

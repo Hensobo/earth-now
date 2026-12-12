@@ -2,6 +2,7 @@
 //
 // Positions: JPL "Keplerian Elements for Approximate Positions of the Major Planets"
 // (E. M. Standish, valid 1800–2050, error well below 1° for the inner planets).
+// Pluto: the line it had in the same table until JPL dropped it from the page.
 // Moon: main terms of Meeus' lunar theory (~0.01°).
 // Orientation: IAU WGCCRE 2015 rotation elements (pole and prime meridian),
 // without the small periodic terms.
@@ -23,6 +24,7 @@ const ELEMENTS = {
   saturn:  [9.53667594, -0.00125060, 0.05386179, -0.00050991, 2.48599187, 0.00193609, 49.95424423, 1222.49362201, 92.59887831, -0.41897216, 113.66242448, -0.28867794],
   uranus:  [19.18916464, -0.00196176, 0.04725744, -0.00004397, 0.77263783, -0.00242939, 313.23810451, 428.48202785, 170.95427630, 0.40805281, 74.01692503, 0.04240589],
   neptune: [30.06992276, 0.00026291, 0.00859048, 0.00005105, 1.77004347, 0.00035372, -55.12002969, 218.45945325, 44.96476227, -0.32241464, 131.78422574, -0.00508664],
+  pluto:   [39.48211675, -0.00031596, 0.24882730, 0.00005170, 17.14001206, 0.00004818, 238.92903833, 145.20780515, 224.06891629, -0.04062942, 110.30393684, -0.01183482],
 };
 
 // IAU rotation: pole right ascension α0 = a + da·T, declination δ0 = b + db·T,
@@ -37,6 +39,7 @@ const ROTATION = {
   saturn:  [40.589, -0.036, 83.537, -0.004, 38.90, 810.7939024],
   uranus:  [257.311, 0, -15.175, 0, 203.81, -501.1600928],
   neptune: [299.36, 0, 43.46, 0, 249.978, 541.1397757],
+  pluto:   [132.993, 0, -6.163, 0, 302.695, 56.3625225],
 };
 
 const sinD = (x) => Math.sin(x * DEG), cosD = (x) => Math.cos(x * DEG);
@@ -220,4 +223,6 @@ export const BODIES = {
              halo: [0.6, 0.92, 1.0], haloAmt: 0.6 },
   neptune: { name: { en: 'Neptune', de: 'Neptun' }, map: 'neptune.jpg', fit: 1, ambient: [0.0006, 0.0006, 0.0007], rough: 0.9,
              halo: [0.45, 0.62, 1.0], haloAmt: 0.6 },
+  // New Horizons flew past once, in July 2015. Where the map is black, nobody has seen Pluto yet.
+  pluto:   { name: { en: 'Pluto', de: 'Pluto' }, map: 'pluto.jpg', fit: 1, ambient: [0.0006, 0.0006, 0.0007], rough: 0.7 },
 };

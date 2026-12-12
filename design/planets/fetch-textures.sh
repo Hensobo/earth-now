@@ -37,6 +37,14 @@ uranus.jpg   2k_uranus.jpg                                         2048
 neptune.jpg  2k_neptune.jpg                                        2048
 EOF
 
+# Pluto: NASA's global colour map from the New Horizons flyby (credit NASA/JHUAPL/SwRI),
+# https://science.nasa.gov/resource/pluto-global-color-map/. The map runs from longitude 0 to 360;
+# -roll puts longitude 0 in the middle like the other maps. Black areas were never photographed.
+curl -fsSL --retry 3 -o build/textures/pluto.jpg \
+  https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/p/l/pluto_color_mapmosaic.jpg
+convert build/textures/pluto.jpg -resize 4096x2048! -roll +2048+0 -strip -sampling-factor 4:2:0 -quality 86 -interlace JPEG "$OUT/pluto.jpg"
+echo "pluto.jpg <- pluto_color_mapmosaic.jpg ($(identify -format '%wx%h' "$OUT/pluto.jpg"), $(du -h "$OUT/pluto.jpg" | cut -f1))"
+
 rm -rf build/textures
 ls -la "$OUT"
 

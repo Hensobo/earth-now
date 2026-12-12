@@ -74,9 +74,9 @@ enum Motion: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// The planet (or Moon) on the desktop. Raw values match the web page's `body` parameter.
+/// The planet (or Moon, or Pluto) on the desktop. Raw values match the web page's `body` parameter.
 enum Planet: String, Codable, CaseIterable, Identifiable {
-    case sun, mercury, venus, earth, moon, mars, jupiter, saturn, uranus, neptune
+    case sun, mercury, venus, earth, moon, mars, jupiter, saturn, uranus, neptune, pluto
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -90,6 +90,7 @@ enum Planet: String, Codable, CaseIterable, Identifiable {
         case .saturn: return L("Saturn")
         case .uranus: return L("Uranus")
         case .neptune: return L("Neptune")
+        case .pluto: return L("Pluto")
         }
     }
     /// Thumbnail rendered from the app's own renderer (web/thumbs)
@@ -117,6 +118,9 @@ enum Planet: String, Codable, CaseIterable, Identifiable {
                               .init(name: L("North Pole"), lat: 78, lon: 0)]
         case .uranus: return [.init(name: L("North Pole"), lat: 75, lon: 0), .init(name: L("Equator"), lat: 0, lon: 0)]
         case .neptune: return [.init(name: L("Equator"), lat: 0, lon: 0), .init(name: L("South Pole"), lat: -75, lon: 0)]
+        // New Horizons saw one side up close (2015); the side that faces Charon (longitude 0) only from far away.
+        case .pluto: return [.init(name: L("Sputnik Planitia"), lat: 20, lon: 180), .init(name: L("North Pole"), lat: 75, lon: 180),
+                             .init(name: L("Charon Side"), lat: 0, lon: 0)]
         }
     }
 }
@@ -746,32 +750,31 @@ struct SettingsView: View {
     // Planet
     private var bodySection: some View {
         Section {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 4) {
-                    ForEach(Planet.allCases) { b in
-                        let active = store.config.currentBody == b
-                        Button { store.setBody(b) } label: {
-                            VStack(spacing: 5) {
-                                Group {
-                                    if let img = b.thumbnail { Image(nsImage: img).resizable().interpolation(.high) }
-                                    else { Image(systemName: "circle.fill").resizable().foregroundStyle(.secondary) }
-                                }
-                                .frame(width: 36, height: 36)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                                Text(b.title).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
+            // All bodies share the width of the window, so none is cut off.
+            HStack(spacing: 3) {
+                ForEach(Planet.allCases) { b in
+                    let active = store.config.currentBody == b
+                    Button { store.setBody(b) } label: {
+                        VStack(spacing: 5) {
+                            Group {
+                                if let img = b.thumbnail { Image(nsImage: img).resizable().interpolation(.high) }
+                                else { Image(systemName: "circle.fill").resizable().foregroundStyle(.secondary) }
                             }
-                            .frame(width: 48, height: 62)
-                            .background(RoundedRectangle(cornerRadius: 10)
-                                .fill(active ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.1)))
-                            .overlay(RoundedRectangle(cornerRadius: 10)
-                                .stroke(active ? Color.accentColor : .clear, lineWidth: 2))
-                            .contentShape(Rectangle())
+                            .frame(width: 36, height: 36)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            Text(b.title).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
                         }
-                        .buttonStyle(.plain)
+                        .frame(maxWidth: .infinity, minHeight: 62, maxHeight: 62)
+                        .background(RoundedRectangle(cornerRadius: 10)
+                            .fill(active ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.1)))
+                        .overlay(RoundedRectangle(cornerRadius: 10)
+                            .stroke(active ? Color.accentColor : .clear, lineWidth: 2))
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                 }
-                .padding(.vertical, 2)
             }
+            .padding(.vertical, 2)
         } header: { Text(L("Planet")) }
     }
 
@@ -935,7 +938,7 @@ struct SettingsView: View {
             // Credits (EUMETSAT requires this notice when its cloud data is shown)
             VStack(alignment: .leading, spacing: 4) {
                 Text(showsPlanets
-                     ? L("Earth imagery: NASA Blue Marble & Black Marble · Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data · Planets & Moon: Solar System Scope (CC BY 4.0) · Sun: NASA/SDO · Aurora: NOAA SWPC · ISS: NASA, orbit from CelesTrak · 3D: three.js")
+                     ? L("Earth imagery: NASA Blue Marble & Black Marble · Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data · Planets & Moon: Solar System Scope (CC BY 4.0) · Pluto: NASA/JHUAPL/SwRI · Sun: NASA/SDO · Aurora: NOAA SWPC · ISS: NASA, orbit from CelesTrak · 3D: three.js")
                      : L("Earth imagery: NASA Blue Marble & Black Marble · Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data · Aurora: NOAA SWPC · ISS: NASA, orbit from CelesTrak · 3D: three.js"))
                     .font(.caption2).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1202,7 +1205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.activate(ignoringOtherApps: true)
         NSApp.orderFrontStandardAboutPanel(options: [
             .credits: NSAttributedString(string: (showsPlanets
-                ? L("Earth imagery: NASA Earth Observatory. Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data. Planet and Moon textures: Solar System Scope (CC BY 4.0). Sun: NASA/SDO and the AIA, EVE and HMI science teams. ISS model: NASA. 3D: three.js (MIT).")
+                ? L("Earth imagery: NASA Earth Observatory. Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data. Planet and Moon textures: Solar System Scope (CC BY 4.0). Pluto: NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute. Sun: NASA/SDO and the AIA, EVE and HMI science teams. ISS model: NASA. 3D: three.js (MIT).")
                 : L("Earth imagery: NASA Earth Observatory. Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data. Aurora: NOAA SWPC. ISS model: NASA, orbit from CelesTrak. 3D: three.js (MIT).")) + " " + L("Stars: Yale Bright Star Catalogue. Milky Way: NASA/Goddard SVS, Gaia DR2: ESA/Gaia/DPAC. Constellations and deep-sky objects: d3-celestial (BSD 3-Clause)."),
                                          attributes: [.font: NSFont.systemFont(ofSize: 11)]),
         ])

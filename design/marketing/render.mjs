@@ -71,7 +71,7 @@ const planetViews = [
   ['earth-moon', '2026-11-20T12:00:00Z', 'body=earth&motion=earth-moon&iss=0&fx=0'],
   ['sun', '2026-11-05T12:00:00Z', 'body=sun&motion=fixed&zoom=0.62&tilt=0'],
 ];
-const portraits = { sun: 0, mercury: 5, venus: 5, earth: 20, moon: 5, mars: 10, jupiter: 10, saturn: -25, uranus: 40, neptune: -10 };
+const portraits = { sun: 0, mercury: 5, venus: 5, earth: 20, moon: 5, mars: 10, jupiter: 10, saturn: -25, uranus: 40, neptune: -10, pluto: 20 };
 
 const only = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 const want = (name) => !only.length || only.includes(name);
@@ -112,7 +112,9 @@ if (!process.argv.includes('--mockups-only')) {
   for (const [id, lat] of Object.entries(portraits)) {
     if (!want('portrait-' + id)) continue;
     const page = await browser.newPage({ viewport: { width: 600, height: 600 }, deviceScaleFactor: 1 });
-    await page.goto(`${base}/web/index.html?body=${id}&motion=sun&lat=${lat}&zoom=${id === 'saturn' ? 0.82 : 0.86}&tilt=0&clouds=static&time=2026-11-04T21:00:00Z`);
+    // Pluto is shown with Sputnik Planitia, its bright heart, in front (it is in daylight at this time)
+    const look = id === 'pluto' ? `motion=fixed&lat=${lat}&lon=180` : `motion=sun&lat=${lat}`;
+    await page.goto(`${base}/web/index.html?body=${id}&${look}&zoom=${id === 'saturn' ? 0.82 : 0.86}&tilt=0&clouds=static&time=2026-11-04T21:00:00Z`);
     await page.waitForTimeout(9000);
     const png = `docs/screenshots/planets/portrait-${id}.png`;
     await page.screenshot({ path: png, timeout: 180000 });
