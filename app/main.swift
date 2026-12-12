@@ -370,6 +370,8 @@ struct EarthConfig: Codable, Equatable {
     var fx: Bool = true
     /// Earth's auroras as 3D curtains (uses more GPU) instead of flat (default, saves power)
     var aurora3d: Bool = false
+    /// Earth's clouds with height, lit and shaded sides (uses more GPU) instead of a flat layer (default)
+    var clouds3d: Bool = false
     var detail: TextureDetail = .standard
     /// International Space Station: marker and its orbit
     var iss: Bool = true
@@ -388,7 +390,7 @@ struct EarthConfig: Codable, Equatable {
         lat = v(.lat, d.lat); lon = v(.lon, d.lon); place = v(.place, d.place); zoom = v(.zoom, d.zoom)
         pitch = v(.pitch, d.pitch); heading = v(.heading, d.heading); tilt = v(.tilt, d.tilt); fov = v(.fov, d.fov)
         x = v(.x, d.x); y = v(.y, d.y); fps = v(.fps, d.fps); hud = v(.hud, d.hud); clouds = v(.clouds, d.clouds)
-        fx = v(.fx, d.fx); aurora3d = v(.aurora3d, d.aurora3d); detail = v(.detail, d.detail); iss = v(.iss, d.iss); issPath = v(.issPath, d.issPath); skyLabels = v(.skyLabels, d.skyLabels)
+        fx = v(.fx, d.fx); aurora3d = v(.aurora3d, d.aurora3d); clouds3d = v(.clouds3d, d.clouds3d); detail = v(.detail, d.detail); iss = v(.iss, d.iss); issPath = v(.issPath, d.issPath); skyLabels = v(.skyLabels, d.skyLabels)
     }
 
     var json: String {
@@ -925,6 +927,10 @@ struct SettingsView: View {
                     ForEach(CloudMode.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                if store.config.clouds != .off {
+                    Toggle(L("3D clouds (uses more graphics power)"), isOn: $store.config.clouds3d)
+                        .help(L("Gives the clouds height, a sunlit and a shaded side, and adds fine towers inside dense clouds. The fine structure is modelled, not measured."))
+                }
             }
             if store.config.currentBody == .earth {
                 Toggle(L("Show the ISS (live position)"), isOn: $store.config.iss)
@@ -945,6 +951,13 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 .help(L("High: sharper night lights and clouds in 8K – uses more graphics memory"))
+                // The cost of each level, always visible (not only as a tooltip)
+                if store.config.detail != .standard {
+                    Text(store.config.detail == .high
+                         ? L("High: sharper night lights and clouds in 8K – uses more graphics memory")
+                         : L("Ultra: NASA's maps in full resolution around the place you look at – uses the most graphics memory"))
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
                 if store.config.detail == .ultra { UltraPackRow() }
             }
             Toggle(L("Show time & sun position"), isOn: $store.config.hud)
@@ -1236,7 +1249,8 @@ struct MenuPanel: View {
             }
             .padding(.horizontal, 2).padding(.top, 2).padding(.bottom, 4)
             line
-            MenuTextRow(title: L("Settings…"), shortcut: "⌘ ,", action: actions.settings)
+            // The menu holds the quick settings; this row opens the window with all of them
+            MenuTextRow(title: L("All Settings…"), shortcut: "⌘ ,", action: actions.settings)
             MenuTextRow(title: L("Open at Login"), checked: state.opensAtLogin, action: actions.toggleLogin)
             MenuTextRow(title: L("Reload"), shortcut: "⌘ R", action: actions.reload)
             line

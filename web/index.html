@@ -46,6 +46,7 @@ import { ISS } from './iss.js';
 //   fps, hud (0/1), clouds (live|static|off), warp (Zeitraffer-Faktor)
 //   fx       Polarlichter & Sturm-Animationen (0/1); kp=0..9 legt die Polarlicht-Aktivität fest (Tests)
 //   aurora3d Erde: Polarlichter als 3D-Vorhänge (1, mehr GPU) statt flach (0, sparsam)
+//   clouds3d Erde: Wolken mit Höhe, Licht- und Schattenseite (1, mehr GPU) statt flach (0, sparsam)
 //   detail   standard | high | ultra: high = Nachtlichter und Wolken in 8K; ultra = dazu volle
 //            NASA-Auflösung rund um den Blickpunkt (Kacheln aus ultraBase, z. B. ultraBase=ultra/)
 //   iss      ISS mit Live-Position einblenden (0/1), issPath: ihre Flugbahn (0/1)
@@ -62,7 +63,7 @@ const P = new URLSearchParams(location.search);
 const cfg = {
   body: 'earth', motion: 'orbit', speed: 0.4, lat: 28, lon: 10, place: '',
   zoom: 0.62, pitch: 0, heading: 0, tilt: 18, fov: 30, x: 0, y: 0,
-  fps: 30, hud: false, clouds: 'live', warp: 1, fx: true, aurora3d: false, detail: 'standard', ultraBase: '', iss: true, issPath: true, skyLabels: false, sunoff: -55, dpr: 0,
+  fps: 30, hud: false, clouds: 'live', warp: 1, fx: true, aurora3d: false, clouds3d: false, detail: 'standard', ultraBase: '', iss: true, issPath: true, skyLabels: false, sunoff: -55, dpr: 0,
   ...(window.__initialConfig || {}),
 };
 for (const [k, v] of P) {
@@ -396,7 +397,8 @@ scene.add(earth);
 // --- Wolken ------------------------------------------------------------------
 const cloudMat = new THREE.ShaderMaterial({
   defines: DETAIL ? { USE_DETAIL: '' } : {},
-  uniforms: { cloudMap: { value: emptyTex }, sunDir: { value: sunDir }, drift: { value: 0 }, moonPos: { value: new THREE.Vector3(60, 0, 0) }, cloudGrey: { value: 0 }, ...detailUniforms },
+  uniforms: { cloudMap: { value: emptyTex }, sunDir: { value: sunDir }, drift: { value: 0 }, moonPos: { value: new THREE.Vector3(60, 0, 0) }, cloudGrey: { value: 0 },
+              camPos: { value: camera.position }, noiseMap: { value: emptyTex }, ...detailUniforms },
   transparent: true,
   depthWrite: false,
   vertexShader: /* glsl */`
@@ -406,9 +408,59 @@ const cloudMat = new THREE.ShaderMaterial({
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
     }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D cloudMap; uniform vec3 sunDir, moonPos; uniform float drift;
+    uniform sampler2D cloudMap, noiseMap; uniform vec3 sunDir, moonPos, camPos; uniform float drift;
     varying vec2 vUv; varying vec3 vNormal;
     ${DETAIL_GLSL}
+    // Ableitungen der unverschobenen Texturkoordinate: damit wählt die Grafikkarte überall die passende
+    // Auflösungsstufe, auch wenn die Koordinate unten verschoben wird (sonst entstehen einzelne Störpunkte).
+    vec2 gDx, gDy;
+    float noiseAt(vec2 uv, float f) { vec2 sc = vec2(2.0, 1.0) * f; return textureGrad(noiseMap, uv * sc, gDx * sc, gDy * sc).r; }
+    float covTap(vec2 uv) {
+      vec4 t = textureGrad(cloudMap, uv, gDx, gDy);
+      return cloudGrey > 0.5 ? t.r : t.a;
+    }
+    // Wolkendichte, weich vergrößert: Die Karte hat rund 5 km pro Bildpunkt. Aus der Nähe sähe man mit der
+    // üblichen linearen Vergrößerung Kanten und Rauten; die kubische Glättung (vier Abfragen) vermeidet das.
+    float covSmooth(vec2 uv) {
+      vec2 size = vec2(textureSize(cloudMap, 0));
+      vec2 p = uv * size - 0.5, i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f;
+      vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, w2 = 1.0 - w0 - w1 - w3;
+      vec2 g0 = w0 + w1, g1 = w2 + w3;
+      vec2 t0 = (i - 0.5 + w1 / g0) / size, t1 = (i + 1.5 + w3 / g1) / size;
+      float c = g0.y * (g0.x * covTap(vec2(t0.x, t0.y)) + g1.x * covTap(vec2(t1.x, t0.y)))
+              + g1.y * (g0.x * covTap(vec2(t0.x, t1.y)) + g1.x * covTap(vec2(t1.x, t1.y)));
+      #ifdef USE_DETAIL
+      if (cloudDetailOn > 0.5) { vec3 dt = detailAt(uv); c = mix(c, texture2D(cloudDetail, dt.xy).r, dt.z); }
+      #endif
+      return c;
+    }
+    // Aus der Nähe (mag > 0: ein Bildpunkt der Karte ist größer als ein Bildschirmpunkt) bekommen die Ränder
+    // der Wolken feine, ausgefranste Struktur und mehr Kontrast. Die große Form bleibt die der Live-Karte;
+    // die feine Struktur ist berechnet, nicht gemessen.
+    float covFine(vec2 uv, float mag) {
+      float a = covSmooth(uv);
+      if (mag > 0.0) {
+        float n = noiseAt(uv, 70.0) * 0.6 + noiseAt(uv, 260.0) * 0.4;
+        a = clamp(a + (n - 0.42) * 0.55 * 4.0 * a * (1.0 - a) * mag, 0.0, 1.0);
+        a = mix(a, smoothstep(0.06, 0.94, a), 0.5 * mag);
+      }
+      return a;
+    }
+    #ifdef CLOUDS_3D
+    // Wolken mit Höhe. Die Wolkenkarte sagt nur, wie dicht die Wolke ist; dichte Wolken reichen höher.
+    // Daraus wird ein Höhenfeld: beim schrägen Blick verschiebt es sich (man sieht die Flanken), die
+    // Sonnenseite ist heller, und hohe Wolken werfen Schatten auf die niedrigeren dahinter.
+    // In den dichten Kernen kommt feine Struktur dazu (Quelltürme), die die Daten nicht auflösen:
+    // voll in den Tropen, wo hochreichende Quellwolken zu Hause sind, zu den Polen hin kaum noch.
+    const float THICK = 0.0038;   // Dicke der Wolkenschicht in Erdradien (überhöht, echt wären etwa 0.002)
+    float heightAt(vec2 uv, float conv) {
+      float a = covSmooth(uv);
+      float core = smoothstep(0.42, 0.88, a);
+      float h = a;
+      if (core > 0.0) h += conv * core * (noiseAt(uv, 110.0) - 0.38) * 0.6;
+      return clamp(h / 1.35, 0.0, 1.0);
+    }
+    #endif
     // Anteil der Sonnenscheibe, den eine Kugel verdeckt (Winkelradien und Abstand in Radiant)
     float occult(float ab, float as, float sep) {
       if (sep >= ab + as) return 0.0;
@@ -418,12 +470,63 @@ const cloudMat = new THREE.ShaderMaterial({
     }
 
     void main() {
-      float a = cloudAt(cloudMap, vUv + vec2(drift, 0.0));
-      float sunN = dot(normalize(vNormal), sunDir);
-      vec3 toM = moonPos - normalize(vNormal); float dm = length(toM);
+      vec3 N = normalize(vNormal);
+      vec2 uv0 = vUv + vec2(drift, 0.0);
+      float sunN = dot(N, sunDir);
+      float relief = 1.0;
+      gDx = dFdx(uv0); gDy = dFdy(uv0);
+      vec2 texSize = vec2(textureSize(cloudMap, 0));
+      float mag = 1.0 - smoothstep(0.25, 0.9, max(length(gDx * texSize), length(gDy * texSize)));
+      #ifdef CLOUDS_3D
+      vec3 E = normalize(cross(vec3(0.0, 1.0, 0.0), N)), Nn = cross(N, E);   // Ost, Nord
+      float cosLat = max(sqrt(1.0 - N.y * N.y), 0.15);
+      vec2 toUv = vec2(1.0 / (6.2832 * cosLat), 1.0 / 3.1416);               // Erdradien -> Texturkoordinaten
+      float conv = mix(0.3, 1.0, 1.0 - smoothstep(0.42, 0.77, abs(N.y)));
+      vec3 V = normalize(camPos - N * 1.006);
+      float vz = max(dot(V, N), 0.14);
+      vec2 stepUv = -vec2(dot(V, E), dot(V, Nn)) / vz * THICK * toUv;
+      // von der Oberkante der Schicht nach unten, bis der Sichtstrahl die Wolke trifft
+      float d = 0.0, dPrev = 0.0, hh = 0.0, hPrev = 0.0;
+      vec2 uv = uv0;
+      for (int i = 0; i <= 8; i++) {
+        dPrev = d; hPrev = hh;
+        d = float(i) / 8.0;
+        uv = uv0 + stepUv * d;
+        hh = heightAt(uv, conv);
+        if (hh >= 1.0 - d) break;
+      }
+      // zwischen den letzten beiden Schritten genau treffen (sonst sähe man Stufen)
+      float over = hh - (1.0 - d), under = (1.0 - dPrev) - hPrev;
+      float w = d > 0.0 ? clamp(under / max(under + over, 1e-4), 0.0, 1.0) : 1.0;
+      d = mix(dPrev, d, w);
+      uv = uv0 + stepUv * d;
+      hh = heightAt(uv, conv);
+      float a = covFine(uv, mag);
+      // Sonnen- und Schattenseite aus der Neigung des Höhenfelds
+      float eps = 0.0009;
+      vec2 grad = vec2(heightAt(uv + vec2(eps, 0.0) * toUv, conv), heightAt(uv + vec2(0.0, eps) * toUv, conv)) - hh;
+      vec3 n3 = normalize(N - (E * grad.x + Nn * grad.y) * (THICK / eps) * 1.7);
+      float rel = dot(n3, sunDir) - sunN;
+      // Schatten: höhere Wolken zwischen diesem Punkt und der Sonne
+      vec2 st = vec2(dot(sunDir, E), dot(sunDir, Nn));
+      float sl = max(length(st), 1e-3), rise = max(sunN, 0.0) / sl / THICK;
+      float reach = min(0.02, 0.9 / max(rise, 20.0));
+      float shade = 0.0;
+      for (int k = 1; k <= 4; k++) {
+        float sdist = reach * float(k) / 4.0;
+        float hs2 = heightAt(uv + st / sl * sdist * toUv, conv);
+        shade = max(shade, smoothstep(0.02, 0.22, hs2 - (hh + sdist * rise)));
+      }
+      relief = clamp(1.0 + 1.6 * rel, 0.5, 1.3) * (1.0 - 0.5 * shade);
+      // dünne, tiefe Wolken etwas grauer als die hohen Gipfel
+      relief *= mix(0.86, 1.0, hh);
+      #else
+      float a = covFine(uv0, mag);
+      #endif
+      vec3 toM = moonPos - N; float dm = length(toM);
       float light = smoothstep(-0.12, 0.25, sunN) *
         (1.0 - 0.985 * occult(asin(clamp(0.2727 / dm, 0.0, 1.0)), 0.004653, acos(clamp(dot(toM / dm, sunDir), -1.0, 1.0))));
-      vec3 col = mix(vec3(0.02, 0.025, 0.04), vec3(1.0), light);
+      vec3 col = mix(vec3(0.02, 0.025, 0.04), vec3(1.0), light * min(relief, 1.0)) * max(relief, 1.0);
       // Wolken an der Terminatorlinie warm anleuchten
       float tw = smoothstep(-0.12, 0.02, sunN) * (1.0 - smoothstep(0.02, 0.2, sunN));
       col = mix(col, vec3(1.0, 0.62, 0.38), tw * 0.7);
@@ -433,6 +536,36 @@ const cloudMat = new THREE.ShaderMaterial({
 });
 const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.006, 256, 128), cloudMat);
 scene.add(clouds);
+
+// Feine Struktur für die Wolken: ein kachelbares Muster aus rundlichen Buckeln (wie Blumenkohl), einmal
+// berechnet. Es franst aus der Nähe die Wolkenränder aus (covFine) und formt bei 3D-Wolken die dichten Kerne (heightAt).
+function makeCloudNoise() {
+  const n = 256, data = new Uint8Array(n * n * 4);
+  const rnd = (x, y, s) => { const t = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return t - Math.floor(t); };
+  const value = (x, y, cells, s) => {
+    const fx = x * cells / n, fy = y * cells / n, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), c = (i, j) => rnd((x0 + i) % cells, (y0 + j) % cells, s);
+    return (c(0, 0) * (1 - sx) + c(1, 0) * sx) * (1 - sy) + (c(0, 1) * (1 - sx) + c(1, 1) * sx) * sy;
+  };
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    let v = 0, amp = 0.55, sum = 0;
+    for (let o = 0, cells = 8; o < 4; o++, cells *= 2, amp *= 0.5) { v += amp * (1 - Math.abs(2 * value(x, y, cells, o) - 1)); sum += amp; }
+    const i = (y * n + x) * 4;
+    data[i] = data[i + 1] = data[i + 2] = Math.round(255 * Math.min(1, Math.max(0, v / sum))); data[i + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, n, n);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+}
+function applyClouds3d() {
+  const on = !!cfg.clouds3d, has = 'CLOUDS_3D' in cloudMat.defines;
+  if (on === has) return;
+  if (on) cloudMat.defines.CLOUDS_3D = ''; else delete cloudMat.defines.CLOUDS_3D;
+  cloudMat.needsUpdate = true;
+}
+cloudMat.uniforms.noiseMap.value = makeCloudNoise();
+applyClouds3d();
 
 // Live-Wolkenbild (alle ~3 h aktualisiert, Quelle: github.com/matteason/live-cloud-maps).
 // 8K nur für nahe Ansichten – spart sonst ~200 MB Grafikspeicher.
@@ -484,7 +617,7 @@ const liveCloudsActive = () => cfg.clouds === 'live' && !!liveCloudTex;
 setInterval(loadLiveClouds, 60 * 60 * 1000);
 
 // --- Atmosphäre (Glow um die Erde) ---------------------------------------
-const ATMO = 1.03;
+const ATMO = 1.06;   // Außenrand der Hülle; dort ist das Leuchten auf null ausgelaufen
 const atmoMat = new THREE.ShaderMaterial({
   uniforms: { sunDir: { value: sunDir }, camPos: { value: camera.position } },
   side: THREE.BackSide,
@@ -505,14 +638,39 @@ const atmoMat = new THREE.ShaderMaterial({
       vec3 D = normalize(vPos - camPos);
       float t = max(-dot(camPos, D), 0.0);
       vec3 closest = camPos + D * t;
-      float h = (length(closest) - 1.0) / ${(ATMO - 1).toFixed(3)};
-      float glow = pow(clamp(1.0 - h, 0.0, 1.0), 3.0);
+      float r = length(closest);
+      float h = max(r - 1.0, 0.0);
+      // Die Luft wird nach oben exponentiell dünner. Die Skalenhöhe ist gegenüber der echten (8 km) überhöht,
+      // damit der Saum auch bei der ganzen Erde im Bild mehr als ein Bildpunkt ist.
+      const float H = 0.005;
+      const vec3 BETA = vec3(0.10, 0.38, 1.0);     // Streuung: Blau am stärksten (auf die Farben der ISS-Fotos abgestimmt)
+      const vec3 BETA_SUN = vec3(0.12, 0.5, 1.3);  // Schwächung des Sonnenlichts auf seinem langen Weg durch die Luft
+      // Zwei Anteile: die dichte Luft unten und ein dünner, hoher Rest. Der sorgt dafür, dass das Blau lang und
+      // weich ins Schwarze ausläuft, statt an einer Kante aufzuhören.
+      float air = exp(-h / H) + 0.13 * exp(-h / (3.5 * H));
+      // Streulicht entlang des Sichtstrahls: unten ist die Luft so dicht, dass alle Farben gesättigt sind
+      // (weißlich-türkis), darüber bleibt nur das Blau, ganz oben läuft es ins Schwarze aus.
+      vec3 scatter = 1.0 - exp(-8.0 * air * BETA);
+      // Das Sonnenlicht, das diese Luft erreicht. Auf der Nachtseite streift es vorher selbst die Erde:
+      // hs ist die Höhe, in der es am Erdrand vorbeikommt. Unter null liegt die Luft im Erdschatten;
+      // knapp darüber hat das Licht viel Luft durchquert und ist rot, dann orange, gelblich, weiß.
+      float sd = dot(closest, sunDir);
+      float sunN = sd / r;
+      float hs = sd >= 0.0 ? h : sqrt(max(r * r - sd * sd, 0.0)) - 1.0;
+      float path = sd >= 0.0 ? 0.5 * exp(-14.0 * sunN) + 0.02 : 1.0 - 0.48 * smoothstep(-0.08, 0.0, sunN);
+      vec3 sunLight = exp(-7.0 * path * exp(-hs / H) * BETA_SUN);
+      sunLight *= smoothstep(-0.6 * H, 0.3 * H, hs);   // Erdschatten
+      // Blick gegen die Sonne: Dunst streut nach vorn, das ergibt den hellen, warmen Fleck beim Sonnenaufgang
+      float c0 = max(dot(D, sunDir), 0.0);
+      float fwd = 0.5 * pow(c0, 10.0) + 2.5 * pow(c0, 160.0);
+      vec3 c = (scatter * (0.62 + 0.30 * c0 * c0) + vec3(1.0, 0.95, 0.9) * fwd * exp(-h / (0.6 * H))) * sunLight * 1.6;
+      // Farben etwas satter als gerechnet: kräftiges Azur und warmes Orange, ohne ins Unwirkliche zu kippen
+      c = max(mix(vec3(dot(c, vec3(0.25, 0.6, 0.15))), c, 1.28), 0.0) * 1.08;
       // Kamera innerhalb der Lufthülle: Strahlen nach oben (t = 0) leuchten nicht
-      glow *= smoothstep(0.0, 0.08, t);
-      float sunN = dot(normalize(closest), sunDir);
-      float lit = smoothstep(-0.2, 0.25, sunN);
-      vec3 col = mix(vec3(1.0, 0.42, 0.18), vec3(0.32, 0.6, 1.0), smoothstep(-0.06, 0.18, sunN));
-      vec3 c = col * glow * lit * 1.5;
+      c *= smoothstep(0.0, 0.08, t);
+      // zum Außenrand der Hülle hin stetig auf null, ohne sichtbare Kante
+      float edge = clamp(1.0 - h / ${(ATMO - 1).toFixed(3)}, 0.0, 1.0);
+      c *= edge * edge;
       gl_FragColor = vec4(c, ${TRANSPARENT ? 'clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0)' : '1.0'});
       #include <colorspace_fragment>
     }`,
@@ -1929,6 +2087,7 @@ window.applyConfig = (c) => {
   applyBody();
   applyEffects();
   applyDetail();
+  applyClouds3d();
   if (shownBody === 'earth' && (cloudsChanged || (liveCloudRes && liveCloudRes !== wantedCloudRes()))) applyCloudMode();
   boostUntil = performance.now() + 1500;
   requestRender();
