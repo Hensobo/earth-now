@@ -118,7 +118,6 @@
 "Olympus Mons" = "奥林帕斯山";
 "On" = "开启";
 "Planet" = "行星";
-"Planet & View" = "行星与视角";
 "Pluto" = "冥王星";
 "Quality" = "画质";
 "Remove" = "移除";
@@ -157,3 +156,5 @@
 "Valles Marineris" = "水手谷";
 "Venus" = "金星";
 "Whole Globe" = "整个球体";
+"Star" = "恒星";
+"Celestial Body" = "天体";

@@ -105,8 +105,16 @@ enum Planet: String, Codable, CaseIterable, Identifiable {
         case .pluto: return L("Pluto")
         }
     }
-    /// Heading above the row of bodies. Pluto has been a dwarf planet since the IAU's vote in 2006.
-    var heading: String { self == .pluto ? L("Dwarf Planet") : L("Planet") }
+    /// What kind of body this is, shown above the row of bodies. The Sun is a star, the Moon is no planet,
+    /// and Pluto has been a dwarf planet since the IAU's vote in 2006.
+    var heading: String {
+        switch self {
+        case .sun: return L("Star")
+        case .moon: return L("Celestial Body")
+        case .pluto: return L("Dwarf Planet")
+        default: return L("Planet")
+        }
+    }
     /// Thumbnail rendered from the app's own renderer (web/thumbs)
     var thumbnail: NSImage? {
         Bundle.main.resourceURL.flatMap { NSImage(contentsOf: $0.appendingPathComponent("web/thumbs/\(rawValue).jpg")) }
@@ -571,7 +579,7 @@ final class BundleSchemeHandler: NSObject, WKURLSchemeHandler {
 
     /// earth://app/remote/sdo/<file>: today's image of the Sun from NASA's Solar Dynamics Observatory.
     /// Loaded here because NASA's server doesn't allow browser requests from other sites.
-    private static let sdoFiles: Set<String> = ["latest_1024_HMIIC.jpg"]
+    private static let sdoFiles: Set<String> = ["latest_2048_0304.jpg", "latest_1024_HMIIC.jpg"]
     private var stopped = Set<ObjectIdentifier>()
 
     private func remote(_ url: URL, name: String, task: WKURLSchemeTask) {
@@ -740,7 +748,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .view: return showsPlanets ? L("Planet & View") : L("View")
+        case .view: return L("View")
         case .place: return L("Place & Motion")
         case .camera: return L("Zoom & Framing")
         case .display: return L("Display")
@@ -886,7 +894,7 @@ struct SettingsView: View {
                 }
             }
             .padding(.vertical, 2)
-        } header: { Text(store.config.currentBody.heading) }
+        } header: { Text(L("Celestial Body")) }
     }
 
     // View

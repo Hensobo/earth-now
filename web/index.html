@@ -824,9 +824,10 @@ const planetMat = new THREE.ShaderMaterial({
         light *= 1.0 - hidden;
       }
       vec3 color = albedo * (light + ambient * 2.5 * (1.0 - smoothstep(0.0, 0.2, mu0)) + eclipseGlow);
-      // Dunst am Rand der Tagseite
-      float fres = pow(1.0 - mu, 3.0);
-      color += haloColor * fres * haloAmt * 0.6 * smoothstep(-0.1, 0.35, mu0);
+      // Dunst: Zum Rand hin schaut man durch immer mehr Luft, die Oberfläche verschwindet darin. Am Rand hat er
+      // genau den Wert, mit dem der Saum darüber (haloMat) beginnt.
+      float hz = 1.0 - exp(-1.6 * haloAmt * pow(1.0 - mu, 4.0));
+      color = color * (1.0 - hz) + haloColor * hz * smoothstep(-0.12, 0.25, mu0) * 0.85;
       gl_FragColor = vec4(color, 1.0);
       #include <colorspace_fragment>
     }`,
@@ -834,26 +835,33 @@ const planetMat = new THREE.ShaderMaterial({
 const planet = new THREE.Mesh(new THREE.SphereGeometry(1, 192, 96), planetMat);
 
 // Leuchtsaum außerhalb des Planetenrands (dünne Atmosphäre: Mars, Venus, Gasplaneten)
+const HALO = 1.06;   // Außenrand der Dunsthülle; dort ist sie auf null ausgelaufen
 const haloMat = new THREE.ShaderMaterial({
   uniforms: { sunDir: { value: sunDir }, camPos: { value: camera.position },
-              color: { value: new THREE.Color(0, 0, 0) }, amount: { value: 0 } },
+              color: { value: new THREE.Color(0, 0, 0) }, amount: { value: 0 }, scaleH: { value: 0.005 } },
   side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: atmoMat.vertexShader,
   fragmentShader: /* glsl */`
-    uniform vec3 sunDir, camPos, color; uniform float amount;
+    uniform vec3 sunDir, camPos, color; uniform float amount, scaleH;
     varying vec3 vPos;
     void main() {
+      // Wie bei der Erde: Die Luft wird nach oben exponentiell dünner, mit einem dünnen, hohen Rest, damit der
+      // Saum weich ins Schwarze ausläuft. Am Boden beginnt er mit demselben Wert, mit dem die Kugel am Rand endet
+      // (planetMat), sodass keine Kante zwischen Kugel und Dunst zu sehen ist.
       vec3 D = normalize(vPos - camPos);
       float t = max(-dot(camPos, D), 0.0);
       vec3 closest = camPos + D * t;
-      float h = (length(closest) - 1.0) / 0.025;
-      float glow = pow(clamp(1.0 - h, 0.0, 1.0), 2.5) * smoothstep(0.0, 0.08, t);
-      float lit = smoothstep(-0.15, 0.3, dot(normalize(closest), sunDir));
-      gl_FragColor = vec4(color * glow * lit * amount, 1.0);
+      float r = length(closest), h = max(r - 1.0, 0.0);
+      float air = exp(-h / scaleH) + 0.10 * exp(-h / (3.5 * scaleH));
+      float haze = 1.0 - exp(-1.6 * amount * air / 1.10);
+      float lit = smoothstep(-0.12, 0.25, dot(closest, sunDir) / r);
+      vec3 c = color * haze * lit * 0.85 * smoothstep(0.0, 0.08, t);
+      float edge = clamp(1.0 - h / ${(HALO - 1).toFixed(3)}, 0.0, 1.0);
+      gl_FragColor = vec4(c * edge * edge, 1.0);
       #include <colorspace_fragment>
     }`,
 });
-const halo = new THREE.Mesh(new THREE.SphereGeometry(1.025, 128, 64), haloMat);
+const halo = new THREE.Mesh(new THREE.SphereGeometry(HALO, 160, 80), haloMat);
 
 // Saturnringe: flach in der Äquatorebene (y = 0), beidseitig, mit Planetenschatten
 const ringMat = new THREE.ShaderMaterial({
@@ -1675,13 +1683,14 @@ const stormsActive = () => cfg.fx && !!STORMS[shownBody];
 // die App lädt es, weil der NASA-Server keine Browser-Zugriffe von anderen Seiten erlaubt).
 const SUN_EXTENT = 3.2;   // Fläche reicht bis 3,2 Sonnenradien (Korona)
 const sunMat = new THREE.ShaderMaterial({
-  uniforms: { time: { value: 0 }, sdo: { value: emptyTex }, hasSdo: { value: 0 }, sdoCenter: { value: new THREE.Vector2(0.5, 0.5) }, sdoRadius: { value: 0.45 } },
+  uniforms: { time: { value: 0 }, sdo: { value: emptyTex }, hasSdo: { value: 0 }, sdoCenter: { value: new THREE.Vector2(0.5, 0.5) }, sdoRadius: { value: 0.45 },
+              aia: { value: emptyTex }, hasAia: { value: 0 }, aiaRadius: { value: 0.4 } },
   transparent: true, depthWrite: false,
   vertexShader: /* glsl */`
     varying vec2 vP;
     void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
-    uniform float time, hasSdo, sdoRadius; uniform vec2 sdoCenter; uniform sampler2D sdo;
+    uniform float time, hasSdo, sdoRadius, hasAia, aiaRadius; uniform vec2 sdoCenter; uniform sampler2D sdo, aia;
     varying vec2 vP;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float noise(vec2 p) {
@@ -1690,40 +1699,89 @@ const sunMat = new THREE.ShaderMaterial({
     }
     void main() {
       float r = length(vP);
-      vec3 col; float a = 1.0;
-      if (r < 1.0) {
-        float mu = sqrt(1.0 - r * r);
-        float limb = 1.0 - 0.78 * (1.0 - mu) - 0.12 * (1.0 - mu) * (1.0 - mu);  // Randverdunkelung
-        if (hasSdo > 0.5) {
-          col = texture2D(sdo, sdoCenter + vec2(vP.x, -vP.y) * sdoRadius).rgb * 1.08;
-        } else {
-          vec2 q = vP / max(mu, 0.15) * 60.0;
-          float gran = noise(q + time * 0.02) * 0.6 + noise(q * 2.1 - time * 0.015) * 0.4;   // Granulation
-          // Farben im linearen Raum: Mitte gelbweiß, Rand tief orange (wie mit Sonnenfilter fotografiert)
-          col = mix(vec3(0.62, 0.09, 0.004), vec3(1.0, 0.66, 0.24), pow(limb, 0.75)) * (0.93 + 0.12 * gran);
-        }
-      } else {
-        // Korona: weicher Schein mit feinen Strahlen
+      if (hasAia > 0.5) {
+        // Aufnahme des SDO im extremen Ultraviolett (304 Å): die Chromosphäre mit ihren aktiven Regionen und,
+        // über den Rand hinaus, den Protuberanzen, so wie sie gerade sind. Nichts davon ist gerechnet.
+        vec2 uv = vec2(0.5) + vP * aiaRadius;   // Norden der Sonne ist im Bild oben
+        vec3 px = max(texture2D(aia, uv).rgb - 0.012, 0.0);
+        // Das Bild endet bei etwa 1,26 Sonnenradien; unten steht eine Zeile mit Datum, die nicht ins Bild gehört
+        float keep = (1.0 - smoothstep(1.16, 1.24, r)) * smoothstep(0.045, 0.06, uv.y) * step(uv.y, 1.0) * step(0.0, uv.x) * step(uv.x, 1.0);
+        px *= keep;
+        float d = max(r - 1.0, 0.0);
         float ang = atan(vP.y, vP.x);
         float streak = 0.55 + 0.45 * noise(vec2(ang * 7.0, 1.0)) * noise(vec2(ang * 23.0, 3.0));
-        float glow = exp(-(r - 1.0) * 9.0) * 0.45 + exp(-(r - 1.0) * 2.2) * 0.13 * streak;
-        col = vec3(1.0, 0.45, 0.14) * glow;
-        a = clamp(glow * 1.4, 0.0, 1.0) * (1.0 - smoothstep(${(SUN_EXTENT * 0.75).toFixed(2)}, ${SUN_EXTENT.toFixed(2)}, r));
+        float fade = 1.0 - smoothstep(${(SUN_EXTENT * 0.6).toFixed(2)}, ${SUN_EXTENT.toFixed(2)}, r);
+        vec3 halo = vec3(1.0, 0.30, 0.07) * (exp(-d * 14.0) * 0.10 + exp(-d * 2.2) * streak * 0.03) * fade * fade * smoothstep(0.98, 1.03, r);
+        vec3 c = px + halo;
+        float al = max(1.0 - smoothstep(1.0, 1.02, r), clamp(max(c.r, max(c.g, c.b)) * 1.6, 0.0, 1.0));
+        gl_FragColor = vec4(c, al);
+        #include <colorspace_fragment>
+        return;
       }
+      // Scheibe. Für den äußersten Rand wird das Bild knapp innerhalb abgetastet: Der Rand des SDO-Bildes ist
+      // nur etwa 1000 Bildpunkte fein und sähe aus der Nähe wie eine Treppe aus.
+      vec2 q0 = vP * min(1.0, 0.985 / max(r, 1e-4));
+      float rr = min(r, 0.985);
+      float mu = sqrt(1.0 - rr * rr);
+      float limb = 1.0 - 0.78 * (1.0 - mu) - 0.12 * (1.0 - mu) * (1.0 - mu);  // Randverdunkelung
+      vec3 disc;
+      if (hasSdo > 0.5) {
+        disc = texture2D(sdo, sdoCenter + q0 * sdoRadius).rgb * 1.08;   // Norden oben (stand vorher auf dem Kopf)
+      } else {
+        vec2 q = q0 / max(mu, 0.15) * 60.0;
+        float gran = noise(q + time * 0.02) * 0.6 + noise(q * 2.1 - time * 0.015) * 0.4;   // Granulation
+        // Farben im linearen Raum: Mitte gelbweiß, Rand tief orange (wie mit Sonnenfilter fotografiert)
+        disc = mix(vec3(0.62, 0.09, 0.004), vec3(1.0, 0.66, 0.24), pow(limb, 0.75)) * (0.93 + 0.12 * mix(0.5, gran, smoothstep(0.17, 0.4, mu)));   // am Rand läuft die Körnung aus
+      }
+      // Kante der Scheibe über einen Bildpunkt geglättet
+      float w = max(fwidth(r), 1e-4);
+      float inside = 1.0 - smoothstep(1.0 - w, 1.0 + w, r);
+      // Außen: Der Schein beginnt in der Farbe des Scheibenrands und läuft weich ins Schwarze aus. Erst ein
+      // schmaler, heller Saum, dann die weite Korona mit feinen Strahlen.
+      float d = max(r - 1.0, 0.0);
+      float ang = atan(vP.y, vP.x);
+      float streak = 0.55 + 0.45 * noise(vec2(ang * 7.0, 1.0)) * noise(vec2(ang * 23.0, 3.0));
+      float rim = exp(-d * 140.0);
+      float near = exp(-d * 14.0);
+      float far = exp(-d * 2.0) * streak;
+      // Farbe des Scheibenrands ohne die Körnung, sonst zöge sie sich als Streifen nach außen
+      vec3 edgeCol = hasSdo > 0.5 ? disc : mix(vec3(0.62, 0.09, 0.004), vec3(1.0, 0.66, 0.24), pow(limb, 0.75)) * 0.99;
+      vec3 glow = edgeCol * (rim * 0.45 + near * 0.2) + vec3(1.0, 0.40, 0.10) * far * 0.06;
+      float fade = 1.0 - smoothstep(${(SUN_EXTENT * 0.6).toFixed(2)}, ${SUN_EXTENT.toFixed(2)}, r);
+      glow *= fade * fade;
+      vec3 col = mix(glow, disc, inside);
+      float a = max(inside, clamp(max(glow.r, max(glow.g, glow.b)) * 1.6, 0.0, 1.0));
       gl_FragColor = vec4(col, a);
       #include <colorspace_fragment>
     }`,
 });
+sunMat.premultipliedAlpha = true;   // der Schein ist Licht: Farbe wird addiert, nicht mit der Deckkraft abgedunkelt
 const sunMesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * SUN_EXTENT, 2 * SUN_EXTENT), sunMat);
 sunMesh.visible = false;
 sunMesh.renderOrder = 5;   // nach den Sternen zeichnen, sonst liegen sie als dunkle Punkte auf der Scheibe
 scene.add(sunMesh);
 let sdoState = 'none';   // none | loading | ok | failed
-function loadSdo() {
-  if (sdoState !== 'none' || location.protocol !== 'earth:') return;
-  sdoState = 'loading';
+let sdoKind = '';        // 'aia' (304 Å, mit Protuberanzen) oder 'hmi' (sichtbares Licht, mit Sonnenflecken)
+const SDO_OK = location.protocol === 'earth:' || P.get('sdo') === '1';   // sdo=1: nur zum Testen
+function sdoImage(file, onload, onerror) {
   const img = new Image();
-  img.onload = () => {
+  img.crossOrigin = 'anonymous';
+  img.onload = () => onload(img); img.onerror = onerror;
+  img.src = `remote/sdo/${file}?t=${Math.floor(Date.now() / 3.6e6)}`;
+}
+// Anteil des Sonnenradius an der Bildbreite: Die AIA-Bilder haben einen festen Maßstab (0,6 Bogensekunden je
+// Bildpunkt bei 4096 Punkten), die Sonne ist also je nach Abstand der Erde etwas größer oder kleiner.
+function aiaRadiusAt(date) {
+  const g = (357.529 + 0.98560028 * (date / 86400000 - 10957.5)) * DEG;
+  const au = 1.00014 - 0.01671 * Math.cos(g) - 0.00014 * Math.cos(2 * g);
+  return 959.63 / au / (4096 * 0.6);
+}
+function loadSdo() {
+  if (sdoState !== 'none' || !SDO_OK) return;
+  sdoState = 'loading';
+  const failed = () => { sdoState = 'failed'; setTimeout(() => { sdoState = 'none'; }, 30 * 60 * 1000); };
+  const tex = (img) => { const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t; };
+  const hmi = () => sdoImage('latest_1024_HMIIC.jpg', (img) => {
     // Sonnenscheibe im Bild finden (Rand, wo die Helligkeit einbricht)
     const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
     const g = c.getContext('2d'); g.drawImage(img, 0, 0);
@@ -1731,15 +1789,22 @@ function loadSdo() {
     let l = 0, rr = img.width - 1;
     while (l < img.width / 2 && row[l * 4] + row[l * 4 + 1] < 60) l++;
     while (rr > img.width / 2 && row[rr * 4] + row[rr * 4 + 1] < 60) rr--;
-    const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
-    sunMat.uniforms.sdo.value = t;
+    const old = sunMat.uniforms.sdo.value;
+    sunMat.uniforms.sdo.value = tex(img); if (old !== emptyTex) old.dispose();
     sunMat.uniforms.sdoCenter.value.set((l + rr) / 2 / img.width, 0.5);
     sunMat.uniforms.sdoRadius.value = (rr - l) / 2 / img.width;
     sunMat.uniforms.hasSdo.value = rr - l > img.width * 0.4 ? 1 : 0;
-    sdoState = 'ok'; requestRender();
-  };
-  img.onerror = () => { sdoState = 'failed'; setTimeout(() => { sdoState = 'none'; }, 30 * 60 * 1000); };
-  img.src = `remote/sdo/latest_1024_HMIIC.jpg?t=${Math.floor(Date.now() / 3.6e6)}`;
+    sunMat.uniforms.hasAia.value = 0;
+    sdoKind = 'hmi'; sdoState = 'ok'; requestRender();
+  }, failed);
+  sdoImage('latest_2048_0304.jpg', (img) => {
+    if (img.width !== img.height || img.width < 1024) return hmi();   // nicht das erwartete Bild
+    const old = sunMat.uniforms.aia.value;
+    sunMat.uniforms.aia.value = tex(img); if (old !== emptyTex) old.dispose();
+    sunMat.uniforms.aiaRadius.value = aiaRadiusAt(Date.now());
+    sunMat.uniforms.hasAia.value = 1;
+    sdoKind = 'aia'; sdoState = 'ok'; requestRender();
+  }, hmi);
 }
 setInterval(() => { if (shownBody === 'sun' && sdoState === 'ok') { sdoState = 'none'; loadSdo(); } }, 60 * 60 * 1000);
 
@@ -1775,7 +1840,7 @@ function applyBody() {
     planetMat.uniforms.rough.value = b.rough;
     planetMat.uniforms.shadowR.value = id === 'moon' ? 6378.137 / 1737.4 : 0;   // Erdschatten → Mondfinsternis
     halo.visible = !!b.halo;
-    if (b.halo) { haloMat.uniforms.color.value.setRGB(...b.halo); haloMat.uniforms.amount.value = b.haloAmt; }
+    if (b.halo) { haloMat.uniforms.color.value.setRGB(...b.halo); haloMat.uniforms.amount.value = b.haloAmt; haloMat.uniforms.scaleH.value = b.haloH || 0.005; }
     planetMat.uniforms.haloColor.value.setRGB(...(b.halo || [0, 0, 0]));
     planetMat.uniforms.haloAmt.value = b.haloAmt || 0;
     ring.visible = !!b.ring;
@@ -2108,7 +2173,10 @@ function updateCamera(dt, st) {
   if (shownBody === 'earth' && cfg.motion === 'earth-moon') { settling = false; return updateEarthMoonCamera(); }
   if (camera.near !== 0.1 || camera.far !== 1000) { camera.near = 0.1; camera.far = 1000; camera.updateProjectionMatrix(); }
   const k = capture ? 1 : 1 - Math.exp(-dt * 1.6);
-  const target = { ...cfg, lat: targetLat(st), zoom: cfg.zoom * bodyFit() };
+  // Saturn wird in der Gesamtansicht verkleinert, damit die Ringe ins Bild passen. In den nahen Ansichten
+  // gilt das nicht: Dort soll die Kugel so groß sein wie bei jedem anderen Planeten.
+  const fit = bodyFit(), nearT = Math.min(1, Math.max(0, cfg.zoom - 1));
+  const target = { ...cfg, lat: targetLat(st), zoom: cfg.zoom * (fit + (1 - fit) * nearT * nearT * (3 - 2 * nearT)) };
   for (const key of ['lat', 'zoom', 'pitch', 'heading', 'tilt', 'fov', 'x', 'y']) {
     cam[key] += (target[key] - cam[key]) * k;
   }
@@ -2264,7 +2332,7 @@ function frame() {
     const zh = lang.startsWith('zh');
     const de = !zh && lang.startsWith('de');
     const body = shownBody === 'earth' ? '' : BODIES[shownBody].name[de ? 'de' : 'en'] +
-      (shownBody === 'sun' && sdoState === 'ok' ? (de ? ' (Live-Bild: NASA SDO)' : ' (live image: NASA SDO)') : '') + '  ·  ';
+      (shownBody === 'sun' && sdoState === 'ok' ? (sdoKind === 'aia' ? (de ? ' (Live-Bild: NASA SDO, 304 Å)' : ' (live image: NASA SDO, 304 Å)') : (de ? ' (Live-Bild: NASA SDO)' : ' (live image: NASA SDO)')) : '') + '  ·  ';
     const dist = st.earthDistance
       ? `  ·  ${st.earthDistance < 0.02 ? Math.round(st.earthDistance * 149597871).toLocaleString(de ? 'de-DE' : 'en-GB') + ' km'
                                         : st.earthDistance.toFixed(2).replace('.', de ? ',' : '.') + (de ? ' AE' : ' AU')}${de ? ' von der Erde' : ' from Earth'}`
