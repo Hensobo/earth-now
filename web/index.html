@@ -257,7 +257,11 @@ function updateUltra() {
   const t = viewTarget();
   const cLon = Math.round(t.lon / 10) * 10, cLat = Math.max(-50, Math.min(50, Math.round(t.lat / 10) * 10));
   const c = ultra.center;
-  if (c && Math.abs(((t.lon - c.lon + 540) % 360) - 180) < 22 && Math.abs(t.lat - c.lat) < 22) return;
+  // Die Fenstermitte bleibt zwischen 50° Süd und 50° Nord (das Fenster reicht dann bis zum Pol). Verglichen wird
+  // deshalb mit der ebenso begrenzten Breite: sonst gälte ein Blick über 72° Breite in jedem Bild als "zu weit weg",
+  // und die Detailkarte würde pausenlos neu aufgebaut (128 Kacheln, mehrmals pro Sekunde).
+  const tLat = Math.max(-50, Math.min(50, t.lat));
+  if (c && Math.abs(((t.lon - c.lon + 540) % 360) - 180) < 22 && Math.abs(tLat - c.lat) < 22) return;
   loadUltraWindow(cLat, cLon);
 }
 
