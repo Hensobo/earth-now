@@ -645,7 +645,9 @@ final class EarthViews {
     private init() {
         sub = Store.shared.$config
             .removeDuplicates()
-            .throttle(for: .milliseconds(30), scheduler: RunLoop.main, latest: true)
+            // DispatchQueue, not RunLoop: the run loop's default mode stands still while the menu bar menu is open,
+            // and the desktop has to follow what is chosen there.
+            .throttle(for: .milliseconds(30), scheduler: DispatchQueue.main, latest: true)
             .sink { [weak self] c in self?.eval("window.applyConfig && applyConfig(\(c.json))") }
     }
 
@@ -1033,6 +1035,36 @@ extension MenuRow where Trailing == EmptyView {
     }
 }
 
+/// One body in the row at the top of the menu. The chosen one has a ring in the text colour (white in
+/// dark mode, black in light mode: readable on any wallpaper behind the glass); the one under the pointer grows a little.
+struct MenuBodyTile: View {
+    let planet: Planet
+    let active: Bool
+    let action: () -> Void
+    @StateObject private var hover = HoverState()
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if let img = planet.thumbnail { Image(nsImage: img).resizable().interpolation(.high) }
+                else { Image(systemName: "circle.fill").resizable().foregroundStyle(.secondary) }
+            }
+            .frame(width: 20, height: 20)
+            .clipShape(Circle())
+            .scaleEffect(hover.on && !active ? 1.18 : 1)
+            .padding(2.5)
+            .overlay(Circle().stroke(active ? Color.primary : (hover.on ? Color.primary.opacity(0.35) : .clear),
+                                     lineWidth: active ? 2 : 1.5))
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover.on = $0 }
+        .help(planet.title)
+        .accessibilityLabel(planet.title)
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+}
+
 /// A round switch with its name underneath, like the ones in Control Center.
 struct MenuSwitch: View {
     let symbol: String
@@ -1047,8 +1079,8 @@ struct MenuSwitch: View {
                         .foregroundStyle(isOn ? Color.white : Color.primary)
                 }
                 .frame(width: 34, height: 34)
-                Text(title).font(.system(size: 10)).lineLimit(1).minimumScaleFactor(0.8)
-                    .foregroundStyle(.secondary)
+                Text(title).font(.system(size: 11)).lineLimit(1).minimumScaleFactor(0.85)
+                    .foregroundStyle(Color.primary.opacity(0.85))
             }
             .frame(width: 68)   // four fit side by side; fewer start at the left
             .contentShape(Rectangle())
@@ -1082,22 +1114,7 @@ struct MenuPanel: View {
                 HStack(spacing: 0) {
                     ForEach(Planet.allCases) { b in
                         let active = store.config.currentBody == b
-                        Button { store.setBody(b); bodyChanged() } label: {
-                            Group {
-                                if let img = b.thumbnail { Image(nsImage: img).resizable().interpolation(.high) }
-                                else { Image(systemName: "circle.fill").resizable().foregroundStyle(.secondary) }
-                            }
-                            .frame(width: 20, height: 20)
-                            .clipShape(Circle())
-                            .padding(2)
-                            .overlay(Circle().stroke(active ? Color.accentColor : .clear, lineWidth: 2))
-                            .frame(maxWidth: .infinity)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .help(b.title)
-                        .accessibilityLabel(b.title)
-                        .accessibilityAddTraits(active ? .isSelected : [])
+                        MenuBodyTile(planet: b, active: active) { store.setBody(b); bodyChanged() }
                     }
                 }
                 .padding(.horizontal, 6).padding(.bottom, 3)
@@ -1112,10 +1129,12 @@ struct MenuPanel: View {
                         HStack(spacing: 4) {
                             ForEach([true, false], id: \.self) { left in
                                 Button { store.earthLeft = left } label: {
+                                    // Filled like the chosen row: white on the accent colour reads on any background
                                     Image(systemName: left ? "circle.lefthalf.filled" : "circle.righthalf.filled")
-                                        .font(.system(size: 13))
-                                        .foregroundStyle(store.earthLeft == left ? Color.accentColor : Color.secondary)
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(store.earthLeft == left ? Color.white : Color.primary)
                                         .frame(width: 22, height: 22)
+                                        .background(Circle().fill(store.earthLeft == left ? Color.accentColor : Color.primary.opacity(0.1)))
                                         .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
@@ -1140,7 +1159,7 @@ struct MenuPanel: View {
                 if [.earth, .jupiter, .saturn].contains(body) {
                     MenuSwitch(symbol: "water.waves", title: body == .earth ? L("Auroras") : L("Animations"), isOn: $store.config.fx)
                 }
-                if body == .earth { MenuSwitch(symbol: "sparkles", title: L("Constellations"), isOn: $store.config.skyLabels) }
+                if body == .earth { MenuSwitch(symbol: "sparkles", title: L("Sky Labels"), isOn: $store.config.skyLabels) }
                 MenuSwitch(symbol: "clock", title: L("Time"), isOn: $store.config.hud)
                 Spacer(minLength: 0)
             }
