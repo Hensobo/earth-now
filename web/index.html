@@ -578,8 +578,51 @@ function setCloudTex(t) {
   cloudMat.uniforms.cloudGrey.value = earthMat.uniforms.cloudGrey.value = t?.userData?.grey ? 1 : 0;
   requestRender();
 }
-// Nach einem Fehlschlag (offline, Server nicht erreichbar) statische Wolken zeigen und
-// erst nach einer Wartezeit erneut versuchen: 1, 2, 4 … höchstens 60 Minuten.
+// Prüft, ob eine Live-Karte nach Wolken aussieht. Echte Wolken halten sich nicht an Küsten;
+// zeichnet die Karte die Landflächen nach (am 12. Dez 2026 lieferte die Quelle so ein Bild:
+// Sahara zu 81 % "bewölkt", Erde fast weiß), ist sie fehlerhaft. Gemessen wird auf 360×180
+// zwischen 60° S und 60° N, zeilenweise mittelwertbereinigt, damit Breitengürtel nicht zählen.
+// Vergleich: gute Karte −0,00, die fehlerhafte +0,22. Dazu: fast leer oder fast voll.
+function liveCloudsPlausible(img) {
+  try {
+    const W = 360, H = 180;
+    const px = (im) => {
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.drawImage(im, 0, 0, W, H);
+      return x.getImageData(0, 0, W, H).data;
+    };
+    const d = px(img);
+    let sw = 0, sa = 0;
+    for (let y = 0; y < H; y++) {
+      const w = Math.cos((89.5 - y) * Math.PI / 180);
+      for (let x = 0; x < W; x++) { sw += w; sa += w * d[(y * W + x) * 4 + 3]; }
+    }
+    const mean = sa / sw / 255;
+    if (mean < 0.03 || mean > 0.92) return { ok: false, mean, corr: 0 };
+    if (!specTex.image?.width) return { ok: true, mean, corr: 0 };  // Landmaske noch nicht da
+    const m = px(specTex.image);
+    let sxy = 0, sxx = 0, syy = 0, des = 0, n = 0;
+    for (let y = 30; y < 150; y++) {
+      let ma = 0, ml = 0;
+      for (let x = 0; x < W; x++) { ma += d[(y * W + x) * 4 + 3]; ml += 255 - m[(y * W + x) * 4]; }
+      ma /= W; ml /= W;
+      const w = Math.cos((89.5 - y) * Math.PI / 180);
+      for (let x = 0; x < W; x++) {
+        const a = d[(y * W + x) * 4 + 3] - ma, l = 255 - m[(y * W + x) * 4] - ml;
+        sxy += w * a * l; sxx += w * a * a; syy += w * l * l;
+      }
+    }
+    for (let y = 62; y < 72; y++) for (let x = 180; x < 208; x++) { des += d[(y * W + x) * 4 + 3]; n++; }  // Sahara
+    const corr = sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : 0, sahara = des / n / 255;
+    return { ok: !(corr > 0.15 || (corr > 0.1 && sahara > 0.6)), mean, corr, sahara };
+  } catch (e) {
+    return { ok: true, mean: 0, corr: 0 };  // Prüfung nicht möglich: Karte wie bisher zeigen
+  }
+}
+// Nach einem Fehlschlag (offline, Server nicht erreichbar, unplausible Karte) statische Wolken
+// zeigen und erst nach einer Wartezeit erneut versuchen: 1, 2, 4 … höchstens 60 Minuten.
 let liveCloudRetryAt = 0, liveCloudFailures = 0;
 function loadLiveClouds() {
   if (cfg.clouds !== 'live' || liveCloudLoading || Date.now() < liveCloudRetryAt) return;
@@ -591,6 +634,14 @@ function loadLiveClouds() {
   // damit der stündliche Check aus dem Browser-Cache kommt und den Server nicht belastet.
   loader.load(`${liveCloudsUrl(res)}?t=${Math.floor(Date.now() / 1.08e7)}`, (t) => {
     liveCloudLoading = false;
+    const check = liveCloudsPlausible(t.image);
+    if (!check.ok) {
+      console.warn(`live clouds rejected: mean ${check.mean.toFixed(2)}, land correlation ${check.corr.toFixed(2)}`);
+      t.dispose();  // eine frühere, gute Karte bleibt stehen; sonst statische Wolken
+      liveCloudRetryAt = Date.now() + 50 * 60 * 1000;  // vor der nächsten stündlichen Abfrage
+      applyCloudMode();
+      return;
+    }
     liveCloudFailures = 0;
     liveCloudRetryAt = 0;
     t.anisotropy = maxAniso;
