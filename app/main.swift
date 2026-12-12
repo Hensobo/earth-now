@@ -45,6 +45,18 @@ enum Motion: String, Codable, CaseIterable, Identifiable {
         case .earthMoon: return L("Earth & Moon")
         }
     }
+    /// Icon in the menu bar menu
+    var symbol: String {
+        switch self {
+        case .orbit: return "arrow.triangle.2.circlepath"
+        case .fixed: return "mappin"
+        case .sun: return "sun.max.fill"
+        case .fromEarth: return "eye"
+        case .issChase: return "airplane"
+        case .issAbove: return "scope"
+        case .earthMoon: return "moon.stars"
+        }
+    }
     func help(for body: Planet) -> String {
         if self == .issChase { return L("The camera flies right behind the space station along its real orbit, the horizon ahead.") }
         if self == .issAbove { return L("The camera floats high above the space station and follows it around the Earth. The station is shown enlarged.") }
@@ -93,6 +105,8 @@ enum Planet: String, Codable, CaseIterable, Identifiable {
         case .pluto: return L("Pluto")
         }
     }
+    /// Heading above the row of bodies. Pluto has been a dwarf planet since the IAU's vote in 2006.
+    var heading: String { self == .pluto ? L("Dwarf Planet") : L("Planet") }
     /// Thumbnail rendered from the app's own renderer (web/thumbs)
     var thumbnail: NSImage? {
         Bundle.main.resourceURL.flatMap { NSImage(contentsOf: $0.appendingPathComponent("web/thumbs/\(rawValue).jpg")) }
@@ -775,7 +789,7 @@ struct SettingsView: View {
                 }
             }
             .padding(.vertical, 2)
-        } header: { Text(L("Planet")) }
+        } header: { Text(store.config.currentBody.heading) }
     }
 
     // View
@@ -975,6 +989,168 @@ struct SettingsView: View {
     }
 }
 
+// MARK: - Menu bar panel
+
+/// Whether the pointer is over a row (an ObservableObject, see the note on @State at SettingsUIState)
+final class HoverState: ObservableObject { @Published var on = false }
+
+/// One row of the menu bar menu, like the rows in Apple's own menus (Sound, Weather):
+/// a round icon that fills with the accent colour when the row is chosen.
+struct MenuRow<Trailing: View>: View {
+    let symbol: String
+    let title: String
+    let active: Bool
+    let action: () -> Void
+    @ViewBuilder var trailing: () -> Trailing
+    @StateObject private var hover = HoverState()
+    var body: some View {
+        HStack(spacing: 9) {
+            Button(action: action) {
+                HStack(spacing: 9) {
+                    ZStack {
+                        Circle().fill(active ? Color.accentColor : Color.primary.opacity(0.1))
+                        Image(systemName: symbol).font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(active ? Color.white : Color.primary)
+                    }
+                    .frame(width: 24, height: 24)
+                    Text(title).font(.system(size: 13)).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            trailing()
+        }
+        .padding(.horizontal, 8).padding(.vertical, 2)
+        .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(hover.on ? 0.08 : 0)))
+        .onHover { hover.on = $0 }
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+}
+extension MenuRow where Trailing == EmptyView {
+    init(symbol: String, title: String, active: Bool, action: @escaping () -> Void) {
+        self.init(symbol: symbol, title: title, active: active, action: action) { EmptyView() }
+    }
+}
+
+/// A round switch with its name underneath, like the ones in Control Center.
+struct MenuSwitch: View {
+    let symbol: String
+    let title: String
+    @Binding var isOn: Bool
+    var body: some View {
+        Button { isOn.toggle() } label: {
+            VStack(spacing: 4) {
+                ZStack {
+                    Circle().fill(isOn ? Color.accentColor : Color.primary.opacity(0.1))
+                    Image(systemName: symbol).font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(isOn ? Color.white : Color.primary)
+                }
+                .frame(width: 34, height: 34)
+                Text(title).font(.system(size: 10)).lineLimit(1).minimumScaleFactor(0.8)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(width: 68)   // four fit side by side; fewer start at the left
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(isOn ? L("On") : L("Off"))
+    }
+}
+
+/// The upper part of the menu bar menu: planet, view and motion. Stays open while you try things.
+struct MenuPanel: View {
+    @ObservedObject var store = Store.shared
+    /// Called when the list of rows changes (another planet has other views), so the menu can close.
+    var bodyChanged: () -> Void = {}
+
+    private func heading(_ text: String, detail: String? = nil) -> some View {
+        HStack {
+            Text(text).font(.system(size: 13, weight: .semibold))
+            Spacer()
+            if let detail { Text(detail).font(.system(size: 13)).foregroundStyle(.secondary) }
+        }
+        .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 4)
+    }
+    private var line: some View { Divider().padding(.horizontal, 8).padding(.vertical, 4) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if showsPlanets {
+                heading(store.config.currentBody.heading, detail: store.config.currentBody.title)
+                HStack(spacing: 0) {
+                    ForEach(Planet.allCases) { b in
+                        let active = store.config.currentBody == b
+                        Button { store.setBody(b); bodyChanged() } label: {
+                            Group {
+                                if let img = b.thumbnail { Image(nsImage: img).resizable().interpolation(.high) }
+                                else { Image(systemName: "circle.fill").resizable().foregroundStyle(.secondary) }
+                            }
+                            .frame(width: 20, height: 20)
+                            .clipShape(Circle())
+                            .padding(2)
+                            .overlay(Circle().stroke(active ? Color.accentColor : .clear, lineWidth: 2))
+                            .frame(maxWidth: .infinity)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(b.title)
+                        .accessibilityLabel(b.title)
+                        .accessibilityAddTraits(active ? .isSelected : [])
+                    }
+                }
+                .padding(.horizontal, 6).padding(.bottom, 3)
+                line
+            }
+            heading(L("View"))
+            ForEach(store.allViews) { v in
+                let active = store.currentView?.id == v.id
+                MenuRow(symbol: v.symbol, title: store.title(of: v), active: active, action: { store.applyView(v) }) {
+                    if active, v.mirrorable == true {
+                        // Which side the globe sits on
+                        HStack(spacing: 4) {
+                            ForEach([true, false], id: \.self) { left in
+                                Button { store.earthLeft = left } label: {
+                                    Image(systemName: left ? "circle.lefthalf.filled" : "circle.righthalf.filled")
+                                        .font(.system(size: 13))
+                                        .foregroundStyle(store.earthLeft == left ? Color.accentColor : Color.secondary)
+                                        .frame(width: 22, height: 22)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .help(left ? L("Earth on Left") : L("Earth on Right"))
+                                .accessibilityLabel(left ? L("Earth on Left") : L("Earth on Right"))
+                            }
+                        }
+                    }
+                }
+            }
+            line
+            heading(L("Motion"))
+            ForEach(Motion.allCases.filter { Motion.options(for: store.config.currentBody).contains($0) }) { mo in
+                MenuRow(symbol: mo.symbol, title: mo.title, active: store.config.motion == mo) { store.config.motion = mo }
+            }
+            line
+            // The switches you flip often; everything else is in the settings window.
+            heading(L("Show"))
+            HStack(alignment: .top, spacing: 0) {
+                let body = store.config.currentBody
+                if body == .earth { MenuSwitch(symbol: "antenna.radiowaves.left.and.right", title: "ISS", isOn: $store.config.iss) }
+                if [.earth, .jupiter, .saturn].contains(body) {
+                    MenuSwitch(symbol: "water.waves", title: body == .earth ? L("Auroras") : L("Animations"), isOn: $store.config.fx)
+                }
+                if body == .earth { MenuSwitch(symbol: "sparkles", title: L("Constellations"), isOn: $store.config.skyLabels) }
+                MenuSwitch(symbol: "clock", title: L("Time"), isOn: $store.config.hud)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 2).padding(.top, 2).padding(.bottom, 4)
+        }
+        .padding(.horizontal, 6).padding(.top, 2).padding(.bottom, 4)
+        .frame(width: 290)
+    }
+}
+
 // MARK: - App
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -983,6 +1159,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        // Debug/CI: EARTHNOW_MENU_SNAPSHOT=/path.png saves an image of the menu bar panel and quits
+        // (nothing else starts: no desktop window, no menu bar icon). The system draws the glass behind it.
+        if let out = ProcessInfo.processInfo.environment["EARTHNOW_MENU_SNAPSHOT"] {
+            if let a = ProcessInfo.processInfo.environment["EARTHNOW_APPEARANCE"] {
+                NSApp.appearance = NSAppearance(named: a == "dark" ? .darkAqua : .aqua)
+            }
+            let v = NSHostingView(rootView: MenuPanel().background(Color(nsColor: .windowBackgroundColor)))
+            v.frame = NSRect(origin: .zero, size: v.fittingSize)
+            let w = NSWindow(contentRect: v.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            w.contentView = v
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                if let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(v.bounds.width * 2),
+                                              pixelsHigh: Int(v.bounds.height * 2), bitsPerSample: 8,
+                                              samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                              colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) {
+                    rep.size = v.bounds.size
+                    v.cacheDisplay(in: v.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out))
+                }
+                NSApp.terminate(nil)
+            }
+            return
+        }
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = NSImage(systemSymbolName: "globe.europe.africa.fill", accessibilityDescription: "Earth Now")
         let menu = NSMenu()
@@ -1111,57 +1310,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ m: NSMenu) {
         m.removeAllItems()
-        let store = Store.shared
+        // Planet, view and motion: one panel drawn like Apple's own menus
+        let panel = NSHostingView(rootView: MenuPanel(bodyChanged: { [weak m] in m?.cancelTracking() }))
+        panel.frame = NSRect(origin: .zero, size: panel.fittingSize)
+        let panelItem = NSMenuItem()
+        panelItem.view = panel
+        m.addItem(panelItem)
+        m.addItem(.separator())
         let settings = NSMenuItem(title: L("Settings…"), action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         m.addItem(settings)
-        m.addItem(.separator())
-
-        if showsPlanets {
-        let bodyItem = NSMenuItem(title: L("Planet") + ": " + store.config.currentBody.title, action: nil, keyEquivalent: "")
-        let bodies = NSMenu()
-        for (i, b) in Planet.allCases.enumerated() {
-            let item = NSMenuItem(title: b.title, action: #selector(pickBody(_:)), keyEquivalent: "")
-            item.tag = i
-            item.target = self
-            item.state = store.config.currentBody == b ? .on : .off
-            if let img = b.thumbnail { img.size = NSSize(width: 18, height: 18); item.image = img }
-            bodies.addItem(item)
-        }
-        bodyItem.submenu = bodies
-        m.addItem(bodyItem)
-        m.addItem(.separator())
-        }
-
-        m.addItem(header(L("View")))
-        for (i, v) in store.allViews.enumerated() {
-            let item = NSMenuItem(title: store.title(of: v), action: #selector(pickView(_:)), keyEquivalent: "")
-            item.tag = i
-            item.target = self
-            item.state = store.currentView?.id == v.id ? .on : .off
-            m.addItem(item)
-            if v.mirrorable == true, store.currentView?.id == v.id {
-                for (left, title) in [(true, L("Earth on Left")), (false, L("Earth on Right"))] {
-                    let side = NSMenuItem(title: title, action: #selector(pickSide(_:)), keyEquivalent: "")
-                    side.tag = left ? 1 : 0
-                    side.target = self
-                    side.indentationLevel = 1
-                    side.state = store.earthLeft == left ? .on : .off
-                    m.addItem(side)
-                }
-            }
-        }
-        m.addItem(.separator())
-        m.addItem(header(L("Motion")))
-        for (i, mo) in Motion.allCases.enumerated() where Motion.options(for: store.config.currentBody).contains(mo) {
-            // ISS views are listed under "View"
-            let item = NSMenuItem(title: mo.title, action: #selector(pickMotion(_:)), keyEquivalent: "")
-            item.tag = i
-            item.target = self
-            item.state = store.config.motion == mo ? .on : .off
-            m.addItem(item)
-        }
-        m.addItem(.separator())
         let login = NSMenuItem(title: L("Open at Login"), action: #selector(toggleLoginItem), keyEquivalent: "")
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -1180,13 +1338,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         support.target = self
         m.addItem(support)
         m.addItem(NSMenuItem(title: L("Quit Earth Now"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
-    }
-
-    private func header(_ title: String) -> NSMenuItem {
-        if #available(macOS 14.0, *) { return NSMenuItem.sectionHeader(title: title) }
-        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        item.isEnabled = false
-        return item
     }
 
     @objc func toggleLoginItem() {
@@ -1219,10 +1370,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func openSupport() {
         NSWorkspace.shared.open(URL(string: "https://ko-fi.com/earthnow")!)
     }
-    @objc func pickView(_ s: NSMenuItem) { Store.shared.applyView(Store.shared.allViews[s.tag]) }
-    @objc func pickSide(_ s: NSMenuItem) { Store.shared.earthLeft = s.tag == 1 }
-    @objc func pickMotion(_ s: NSMenuItem) { Store.shared.config.motion = Motion.allCases[s.tag] }
-    @objc func pickBody(_ s: NSMenuItem) { Store.shared.setBody(Planet.allCases[s.tag]) }
 }
 
 let app = NSApplication.shared

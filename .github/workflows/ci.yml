@@ -141,6 +141,15 @@ jobs:
           earth-bottom en dark bottom -
           zh-Hans-light zh-Hans light top -
           EOF
+          # The menu bar panel (the app saves the image and quits by itself)
+          for look in light dark; do
+            EARTHNOW_MENU_SNAPSHOT=$PWD/shots/menu-en-$look.png EARTHNOW_APPEARANCE=$look \
+              EarthNow.app/Contents/MacOS/EarthNow -AppleLanguages "(en)" &
+            PID=$!
+            sleep 6
+            kill $PID 2>/dev/null || true
+            wait $PID 2>/dev/null || true
+          done
           rm -f shots/dmg-desktop.png shots/desktop-en-dark.png shots/desktop-en-bottom.png shots/desktop-de-light.png shots/desktop-earth-bottom.png
           ls -la shots
 
