@@ -1369,6 +1369,47 @@ final class MenuWindowController {
 
 // MARK: - App
 
+/// "About Earth Now": a picture from the app's own renderer (night side with the aurora), the icon,
+/// the version and the credits with room around the text.
+struct AboutView: View {
+    let credits: String
+    private let picture: NSImage? = Bundle.main.url(forResource: "about-earth", withExtension: "jpg").flatMap { NSImage(contentsOf: $0) }
+    private let ground = Color(red: 0.03, green: 0.035, blue: 0.05)
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack(alignment: .bottom) {
+                if let picture {
+                    Image(nsImage: picture).resizable().aspectRatio(contentMode: .fill)
+                        .frame(width: 400, height: 200).clipped()
+                } else {
+                    ground.frame(width: 400, height: 200)
+                }
+                LinearGradient(colors: [ground.opacity(0), ground], startPoint: .top, endPoint: .bottom).frame(height: 90)
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 84, height: 84)
+                    .shadow(color: .black.opacity(0.6), radius: 12, y: 4)
+                    .offset(y: 30)
+            }
+            .frame(height: 200)
+            Text("Earth Now").font(.system(size: 22, weight: .semibold)).padding(.top, 42)
+            Text("Version " + appVersion).font(.system(size: 12)).foregroundStyle(.secondary).padding(.top, 4)
+            ScrollView {
+                Text(credits).font(.system(size: 11)).lineSpacing(3).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 28).padding(.vertical, 18)
+            }
+            Divider().opacity(0.5)
+            Text(Bundle.main.object(forInfoDictionaryKey: "NSHumanReadableCopyright") as? String ?? "Henning Sobota · MIT License")
+                .font(.system(size: 11)).foregroundStyle(.secondary)
+                .padding(.horizontal, 28).padding(.vertical, 16)
+        }
+        .frame(width: 400)
+        .frame(maxHeight: .infinity)
+        .background(ground)
+        .ignoresSafeArea()
+    }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var windows: [NSWindow] = []
     var statusItem: NSStatusItem!
@@ -1377,6 +1418,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ n: Notification) {
         // Debug/CI: EARTHNOW_MENU_SNAPSHOT=/path.png saves an image of the menu bar panel and quits
         // (nothing else starts: no desktop window, no menu bar icon). In the app the menu material lies behind it.
+        // Debug: EARTHNOW_ABOUT_SNAPSHOT=/path.png saves an image of the About window and quits
+        if let out = ProcessInfo.processInfo.environment["EARTHNOW_ABOUT_SNAPSHOT"] {
+            showAbout()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                if let v = self.aboutWindow?.contentView,
+                   let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(v.bounds.width * 2),
+                                              pixelsHigh: Int(v.bounds.height * 2), bitsPerSample: 8,
+                                              samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                              colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) {
+                    rep.size = v.bounds.size
+                    v.cacheDisplay(in: v.bounds, to: rep)
+                    _ = try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out))
+                }
+                NSApp.terminate(nil)
+            }
+            return
+        }
         if let out = ProcessInfo.processInfo.environment["EARTHNOW_MENU_SNAPSHOT"] {
             if let a = ProcessInfo.processInfo.environment["EARTHNOW_APPEARANCE"] {
                 NSApp.appearance = NSAppearance(named: a == "dark" ? .darkAqua : .aqua)
@@ -1548,14 +1606,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    var aboutWindow: NSWindow?
+
     @objc func showAbout() {
         NSApp.activate(ignoringOtherApps: true)
-        NSApp.orderFrontStandardAboutPanel(options: [
-            .credits: NSAttributedString(string: (showsPlanets
+        if aboutWindow == nil {
+            let credits = (showsPlanets
                 ? L("Earth imagery: NASA Earth Observatory. Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data. Planet and Moon textures: Solar System Scope (CC BY 4.0). Pluto: NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute. Sun: NASA/SDO and the AIA, EVE and HMI science teams. ISS model: NASA. 3D: three.js (MIT).")
-                : L("Earth imagery: NASA Earth Observatory. Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data. Aurora: NOAA SWPC. ISS model: NASA, orbit from CelesTrak. 3D: three.js (MIT).")) + " " + L("Stars: Yale Bright Star Catalogue. Milky Way: NASA/Goddard SVS, Gaia DR2: ESA/Gaia/DPAC. Constellations and deep-sky objects: d3-celestial (BSD 3-Clause)."),
-                                         attributes: [.font: NSFont.systemFont(ofSize: 11)]),
-        ])
+                : L("Earth imagery: NASA Earth Observatory. Live clouds: matteason/live-cloud-maps, contains modified EUMETSAT data. Aurora: NOAA SWPC. ISS model: NASA, orbit from CelesTrak. 3D: three.js (MIT).")) + " " + L("Stars: Yale Bright Star Catalogue. Milky Way: NASA/Goddard SVS, Gaia DR2: ESA/Gaia/DPAC. Constellations and deep-sky objects: d3-celestial (BSD 3-Clause).")
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 540),
+                             styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+            w.titlebarAppearsTransparent = true
+            w.titleVisibility = .hidden
+            w.isMovableByWindowBackground = true
+            w.isReleasedWhenClosed = false
+            w.appearance = NSAppearance(named: .darkAqua)   // the picture is a night view
+            w.backgroundColor = NSColor(red: 0.03, green: 0.035, blue: 0.05, alpha: 1)
+            let host = NSHostingView(rootView: AboutView(credits: credits))
+            host.sizingOptions = []   // the window keeps its size, the view fills it
+            w.contentView = host
+            w.setContentSize(NSSize(width: 400, height: 540))
+            w.center()
+            aboutWindow = w
+        }
+        aboutWindow?.makeKeyAndOrderFront(nil)
     }
 
     @objc func checkForUpdates() {

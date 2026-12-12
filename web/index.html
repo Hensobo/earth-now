@@ -414,7 +414,10 @@ const cloudMat = new THREE.ShaderMaterial({
     // Ableitungen der unverschobenen Texturkoordinate: damit wählt die Grafikkarte überall die passende
     // Auflösungsstufe, auch wenn die Koordinate unten verschoben wird (sonst entstehen einzelne Störpunkte).
     vec2 gDx, gDy;
-    float noiseAt(vec2 uv, float f) { vec2 sc = vec2(2.0, 1.0) * f; return textureGrad(noiseMap, uv * sc, gDx * sc, gDy * sc).r; }
+    // gWarp verbiegt das Muster von Ort zu Ort, gAmp macht es stellenweise glatter oder rauer: sonst sähe man
+    // auf großen Wolkenflächen dieselbe Kachel wieder und wieder.
+    vec2 gWarp; float gAmp;
+    float noiseAt(vec2 uv, float f) { vec2 sc = vec2(2.0, 1.0) * f; return textureGrad(noiseMap, (uv + gWarp) * sc, gDx * sc, gDy * sc).r; }
     float covTap(vec2 uv) {
       vec4 t = textureGrad(cloudMap, uv, gDx, gDy);
       return cloudGrey > 0.5 ? t.r : t.a;
@@ -457,7 +460,7 @@ const cloudMat = new THREE.ShaderMaterial({
       float a = covSmooth(uv);
       float core = smoothstep(0.42, 0.88, a);
       float h = a;
-      if (core > 0.0) h += conv * core * (noiseAt(uv, 110.0) - 0.38) * 0.6;
+      if (core > 0.0) h += conv * core * gAmp * (noiseAt(uv, 110.0) * 0.65 + noiseAt(uv, 47.0) * 0.35 - 0.38) * 0.6;
       return clamp(h / 1.35, 0.0, 1.0);
     }
     #endif
@@ -475,6 +478,9 @@ const cloudMat = new THREE.ShaderMaterial({
       float sunN = dot(N, sunDir);
       float relief = 1.0;
       gDx = dFdx(uv0); gDy = dFdy(uv0);
+      vec2 lf = uv0 * vec2(2.0, 1.0);
+      gWarp = (vec2(texture2D(noiseMap, lf * 7.0 + vec2(0.13, 0.71)).r, texture2D(noiseMap, lf * 9.0 + vec2(0.57, 0.29)).r) - 0.5) * 0.004;
+      gAmp = mix(0.3, 1.2, smoothstep(0.3, 0.7, texture2D(noiseMap, lf * 3.0 + vec2(0.9, 0.4)).r));
       vec2 texSize = vec2(textureSize(cloudMap, 0));
       float mag = 1.0 - smoothstep(0.25, 0.9, max(length(gDx * texSize), length(gDy * texSize)));
       #ifdef CLOUDS_3D
@@ -635,7 +641,7 @@ function loadLiveClouds() {
   loader.load(`${liveCloudsUrl(res)}?t=${Math.floor(Date.now() / 1.08e7)}`, (t) => {
     liveCloudLoading = false;
     const check = liveCloudsPlausible(t.image);
-    if (!check.ok) {
+    if (!check.ok && P.get('cloudcheck') !== '0') {   // cloudcheck=0: nur zum Testen, zeigt auch eine abgelehnte Karte
       console.warn(`live clouds rejected: mean ${check.mean.toFixed(2)}, land correlation ${check.corr.toFixed(2)}`);
       t.dispose();  // eine frühere, gute Karte bleibt stehen; sonst statische Wolken
       liveCloudRetryAt = Date.now() + 50 * 60 * 1000;  // vor der nächsten stündlichen Abfrage
@@ -711,12 +717,22 @@ const atmoMat = new THREE.ShaderMaterial({
       float path = sd >= 0.0 ? 0.5 * exp(-14.0 * sunN) + 0.02 : 1.0 - 0.48 * smoothstep(-0.08, 0.0, sunN);
       vec3 sunLight = exp(-7.0 * path * exp(-hs / H) * BETA_SUN);
       sunLight *= smoothstep(-0.6 * H, 0.3 * H, hs);   // Erdschatten
+      // Weiter in der Nacht steigt die Schattengrenze über den Erdrand. Dort oben ist die Luft zu dünn zum
+      // Leuchten: Die Dämmerung wird schwächer, statt sich als Bogen von der Kugel zu lösen.
+      if (sd < 0.0) sunLight *= exp(-(1.0 / sqrt(max(1.0 - sunN * sunN, 1e-4)) - 1.0) / (1.2 * H));
       // Blick gegen die Sonne: Dunst streut nach vorn, das ergibt den hellen, warmen Fleck beim Sonnenaufgang
       float c0 = max(dot(D, sunDir), 0.0);
       float fwd = 0.5 * pow(c0, 10.0) + 2.5 * pow(c0, 160.0);
       vec3 c = (scatter * (0.62 + 0.30 * c0 * c0) + vec3(1.0, 0.95, 0.9) * fwd * exp(-h / (0.6 * H))) * sunLight * 1.6;
       // Farben etwas satter als gerechnet: kräftiges Azur und warmes Orange, ohne ins Unwirkliche zu kippen
       c = max(mix(vec3(dot(c, vec3(0.25, 0.6, 0.15))), c, 1.28), 0.0) * 1.08;
+      // Nachtleuchten (Airglow): Die Luft in rund 95 km Höhe leuchtet nachts schwach. Vom All aus ist das eine
+      // dünne Linie knapp über dem Erdrand, darunter ein noch schwächerer Schimmer. Höhe wie die Luft überhöht.
+      // In echt ist die Linie grünlich; hier bewusst im Blau der Atmosphäre, damit man sie nicht für Polarlicht hält.
+      float ga = (h - 0.013) / 0.0023;
+      float glow = exp(-ga * ga);
+      if (h < 0.013) glow = mix(0.2, 1.0, glow) * smoothstep(0.0, 0.002, h);
+      c += vec3(0.22, 0.52, 1.0) * 0.14 * glow * (1.0 - smoothstep(-0.25, 0.02, sunN));
       // Kamera innerhalb der Lufthülle: Strahlen nach oben (t = 0) leuchten nicht
       c *= smoothstep(0.0, 0.08, t);
       // zum Außenrand der Hülle hin stetig auf null, ohne sichtbare Kante

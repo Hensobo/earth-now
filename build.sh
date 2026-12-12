@@ -33,6 +33,7 @@ if grep -q '^let showsPlanets = false' app/main.swift; then
   rm -rf $APP/Contents/Resources/web/textures/planets $APP/Contents/Resources/web/thumbs
 fi
 cp -R app/Localization/*.lproj $APP/Contents/Resources/
+cp app/Resources/* $APP/Contents/Resources/   # picture for the About window
 
 # App icon (.icns) from the PNG exports in design/icon/png
 ICONSET=build/AppIcon.iconset
