@@ -726,13 +726,13 @@ const atmoMat = new THREE.ShaderMaterial({
       vec3 c = (scatter * (0.62 + 0.30 * c0 * c0) + vec3(1.0, 0.95, 0.9) * fwd * exp(-h / (0.6 * H))) * sunLight * 1.6;
       // Farben etwas satter als gerechnet: kräftiges Azur und warmes Orange, ohne ins Unwirkliche zu kippen
       c = max(mix(vec3(dot(c, vec3(0.25, 0.6, 0.15))), c, 1.28), 0.0) * 1.08;
-      // Nachtleuchten (Airglow): Die Luft in rund 95 km Höhe leuchtet nachts schwach. Vom All aus ist das eine
+      // Nachtleuchten (Airglow): Sauerstoff in rund 95 km Höhe leuchtet schwach grün. Vom All aus ist das eine
       // dünne Linie knapp über dem Erdrand, darunter ein noch schwächerer Schimmer. Höhe wie die Luft überhöht.
-      // In echt ist die Linie grünlich; hier bewusst im Blau der Atmosphäre, damit man sie nicht für Polarlicht hält.
+      // Grün ist die echte Farbe (dieselbe wie beim Polarlicht); ein Versuch in Blau sah unecht aus.
       float ga = (h - 0.013) / 0.0023;
       float glow = exp(-ga * ga);
       if (h < 0.013) glow = mix(0.2, 1.0, glow) * smoothstep(0.0, 0.002, h);
-      c += vec3(0.22, 0.52, 1.0) * 0.14 * glow * (1.0 - smoothstep(-0.25, 0.02, sunN));
+      c += vec3(0.40, 0.88, 0.40) * 0.11 * glow * (1.0 - smoothstep(-0.25, 0.02, sunN));
       // Kamera innerhalb der Lufthülle: Strahlen nach oben (t = 0) leuchten nicht
       c *= smoothstep(0.0, 0.08, t);
       // zum Außenrand der Hülle hin stetig auf null, ohne sichtbare Kante
