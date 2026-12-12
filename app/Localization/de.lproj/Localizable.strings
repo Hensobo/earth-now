@@ -151,3 +151,7 @@
 "Gives the clouds height, a sunlit and a shaded side, and adds fine towers inside dense clouds. The fine structure is modelled, not measured." = "Gibt den Wolken Höhe, eine Sonnen- und eine Schattenseite und ergänzt feine Türme in dichten Wolken. Die feine Struktur ist modelliert, nicht gemessen.";
 "Ultra: NASA's maps in full resolution around the place you look at – uses the most graphics memory" = "Ultra: NASAs Karten in voller Auflösung rund um den Ort, auf den du schaust – braucht am meisten Grafikspeicher";
 "All Settings…" = "Alle Einstellungen …";
+"Planet & View" = "Planet & Ansicht";
+"Quality" = "Qualität";
+"Quality & Performance" = "Qualität & Leistung";
+"Everything here costs graphics power, memory or battery." = "Alles hier kostet Grafikleistung, Speicher oder Akku.";

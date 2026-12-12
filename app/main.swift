@@ -734,9 +734,62 @@ struct EarthPreview: NSViewRepresentable {
 }
 
 // @State needs the Xcode macro plugin – with the Command Line Tools we use ObservableObject
+/// The categories below the live preview: one page each, so nothing needs long scrolling.
+enum SettingsTab: String, CaseIterable, Identifiable {
+    case view, place, camera, display, quality
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .view: return showsPlanets ? L("Planet & View") : L("View")
+        case .place: return L("Place & Motion")
+        case .camera: return L("Zoom & Framing")
+        case .display: return L("Display")
+        case .quality: return L("Quality")
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .view: return "globe.europe.africa"
+        case .place: return "mappin.and.ellipse"
+        case .camera: return "camera.viewfinder"
+        case .display: return "eye"
+        case .quality: return "speedometer"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .view: return .blue
+        case .place: return .red
+        case .camera: return .indigo
+        case .display: return .purple
+        case .quality: return .orange
+        }
+    }
+}
+
+/// A white symbol on a coloured, rounded square: the icon style of System Settings.
+struct SettingsBadge: View {
+    let symbol: String
+    let color: Color
+    var size: CGFloat = 26
+    var body: some View {
+        RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
+            .fill(LinearGradient(colors: [color.opacity(0.82), color], startPoint: .top, endPoint: .bottom))
+            .frame(width: size, height: size)
+            .overlay(Image(systemName: symbol).font(.system(size: size * 0.5, weight: .semibold)).foregroundStyle(.white))
+    }
+}
+
 final class SettingsUIState: ObservableObject {
     @Published var naming = false
     @Published var newViewName = ""
+    /// Debug/CI: EARTHNOW_SETTINGS_TAB=<name> opens that page; EARTHNOW_SETTINGS_SCROLL=bottom opens "Display",
+    /// which used to be the end of the long list.
+    @Published var tab: SettingsTab = {
+        let env = ProcessInfo.processInfo.environment
+        if let t = env["EARTHNOW_SETTINGS_TAB"].flatMap(SettingsTab.init(rawValue:)) { return t }
+        return env["EARTHNOW_SETTINGS_SCROLL"] == "bottom" ? .display : .view
+    }()
 }
 
 struct SettingsView: View {
@@ -752,17 +805,57 @@ struct SettingsView: View {
                     Text(L("Preview – changes apply to your desktop right away"))
                         .font(.caption).foregroundStyle(.white.opacity(0.6)).padding(10)
                 }
+            tabBar
             Form {
-                if showsPlanets { bodySection }
-                viewSection
-                placeSection
-                cameraSection
-                displaySection
+                switch ui.tab {
+                case .view:
+                    if showsPlanets { bodySection }
+                    viewSection
+                case .place: placeSection
+                case .camera: cameraSection
+                case .display: displaySection
+                case .quality: qualitySection
+                }
             }
             .formStyle(.grouped)
         }
         .frame(width: 560)
-        .frame(minHeight: 700)
+        .frame(minHeight: 640)
+    }
+
+    private var tabBar: some View {
+        HStack(spacing: 4) {
+            ForEach(SettingsTab.allCases) { t in
+                let active = ui.tab == t
+                Button { ui.tab = t } label: {
+                    VStack(spacing: 6) {
+                        SettingsBadge(symbol: t.symbol, color: t.color, size: 24)
+                        Text(t.title).font(.system(size: 11, weight: active ? .semibold : .regular))
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                            .foregroundStyle(active ? Color.white : Color.primary.opacity(0.75))
+                    }
+                    .padding(.horizontal, 4)
+                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(active ? Color.accentColor : Color.clear))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(active ? .isSelected : [])
+            }
+        }
+        .padding(5)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.primary.opacity(0.06)))
+        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 2)
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    // A row title with its coloured symbol in front
+    private func row(_ title: String, _ symbol: String, _ color: Color) -> some View {
+        HStack(spacing: 10) {
+            SettingsBadge(symbol: symbol, color: color)
+            Text(title)
+        }
     }
 
     // Planet
@@ -892,7 +985,7 @@ struct SettingsView: View {
                 slider(L("Speed"), $store.config.speed, 0.02...3, log: true,
                        format: { String(format: L("%.0f min per orbit"), 360 / $0 / 60) })
             }
-        } header: { Text(L("Place & Motion")) }
+        }
     }
 
     private func placeChips(_ places: [Place]) -> some View {
@@ -917,53 +1010,29 @@ struct SettingsView: View {
             slider(L("Field of View"), $store.config.fov, 12...75, format: { "\(Int($0))°" })
             slider(L("Horizontal"), $store.config.x, -1.5...1.5, format: { String(format: "%+.2f", $0) })
             slider(L("Vertical"), $store.config.y, -1.5...1.5, format: { String(format: "%+.2f", $0) })
-        } header: { Text(L("Zoom & Framing")) }
+        }
     }
 
     private var displaySection: some View {
         Section {
             if store.config.currentBody == .earth {
-                Picker(L("Clouds"), selection: $store.config.clouds) {
+                Picker(selection: $store.config.clouds) {
                     ForEach(CloudMode.allCases) { Text($0.title).tag($0) }
-                }
+                } label: { row(L("Clouds"), "cloud.fill", .cyan) }
                 .pickerStyle(.segmented)
-                if store.config.clouds != .off {
-                    Toggle(L("3D clouds (uses more graphics power)"), isOn: $store.config.clouds3d)
-                        .help(L("Gives the clouds height, a sunlit and a shaded side, and adds fine towers inside dense clouds. The fine structure is modelled, not measured."))
-                }
             }
             if store.config.currentBody == .earth {
-                Toggle(L("Show the ISS (live position)"), isOn: $store.config.iss)
-                if store.config.iss { Toggle(L("Show its orbit"), isOn: $store.config.issPath) }
-                Toggle(L("Show constellations & deep-sky objects"), isOn: $store.config.skyLabels)
+                Toggle(isOn: $store.config.iss) { row(L("Show the ISS (live position)"), "dot.radiowaves.up.forward", .gray) }
+                if store.config.iss { Toggle(isOn: $store.config.issPath) { row(L("Show its orbit"), "circle.dashed", .gray) } }
+                Toggle(isOn: $store.config.skyLabels) { row(L("Show constellations & deep-sky objects"), "sparkles", .indigo) }
                     .help(L("Draws the constellation figures with their names and marks nebulae, star clusters and galaxies"))
             }
             if [.earth, .jupiter, .saturn].contains(store.config.currentBody) {
                 // Without planets (version 1.1) this switch only shows or hides Earth's auroras.
-                Toggle(showsPlanets ? L("Aurora & storm animations") : L("Show auroras (live from NOAA)"), isOn: $store.config.fx)
+                Toggle(isOn: $store.config.fx) { row(showsPlanets ? L("Aurora & storm animations") : L("Show auroras (live from NOAA)"), "wand.and.stars", .green) }
             }
-            if store.config.currentBody == .earth && store.config.fx {
-                Toggle(L("3D auroras (uses more graphics power)"), isOn: $store.config.aurora3d)
-            }
-            if store.config.currentBody == .earth {
-                Picker(L("Texture detail"), selection: $store.config.detail) {
-                    ForEach(TextureDetail.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .help(L("High: sharper night lights and clouds in 8K – uses more graphics memory"))
-                // The cost of each level, always visible (not only as a tooltip)
-                if store.config.detail != .standard {
-                    Text(store.config.detail == .high
-                         ? L("High: sharper night lights and clouds in 8K – uses more graphics memory")
-                         : L("Ultra: NASA's maps in full resolution around the place you look at – uses the most graphics memory"))
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                if store.config.detail == .ultra { UltraPackRow() }
-            }
-            Toggle(L("Show time & sun position"), isOn: $store.config.hud)
-            Toggle(L("Maximum quality (60 fps, full resolution – uses more battery)"), isOn: Binding(
-                get: { store.config.fps == 60 }, set: { store.config.fps = $0 ? 60 : 30 }))
-        } header: { Text(L("Display")) } footer: {
+            Toggle(isOn: $store.config.hud) { row(L("Show time & sun position"), "clock.fill", .orange) }
+        } footer: {
             // Credits (EUMETSAT requires this notice when its cloud data is shown)
             VStack(alignment: .leading, spacing: 4) {
                 Text(showsPlanets
@@ -980,6 +1049,40 @@ struct SettingsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .multilineTextAlignment(.leading)   // wrapped lines start at the left edge too
+        }
+    }
+
+    // Everything that costs graphics power, memory or battery, in one place
+    private var qualitySection: some View {
+        Section {
+            if store.config.currentBody == .earth {
+                Picker(selection: $store.config.detail) {
+                    ForEach(TextureDetail.allCases) { Text($0.title).tag($0) }
+                } label: { row(L("Texture detail"), "square.stack.3d.up.fill", .blue) }
+                .pickerStyle(.segmented)
+                .help(L("High: sharper night lights and clouds in 8K – uses more graphics memory"))
+                // The cost of each level, always visible (not only as a tooltip)
+                if store.config.detail != .standard {
+                    Text(store.config.detail == .high
+                         ? L("High: sharper night lights and clouds in 8K – uses more graphics memory")
+                         : L("Ultra: NASA's maps in full resolution around the place you look at – uses the most graphics memory"))
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                if store.config.detail == .ultra { UltraPackRow() }
+                if store.config.clouds != .off {
+                    Toggle(isOn: $store.config.clouds3d) { row(L("3D clouds (uses more graphics power)"), "cloud.fill", .cyan) }
+                        .help(L("Gives the clouds height, a sunlit and a shaded side, and adds fine towers inside dense clouds. The fine structure is modelled, not measured."))
+                }
+                if store.config.fx {
+                    Toggle(isOn: $store.config.aurora3d) { row(L("3D auroras (uses more graphics power)"), "wand.and.stars", .green) }
+                }
+            }
+            Toggle(isOn: Binding(get: { store.config.fps == 60 }, set: { store.config.fps = $0 ? 60 : 30 })) {
+                row(L("Maximum quality (60 fps, full resolution – uses more battery)"), "bolt.fill", .yellow)
+            }
+        } footer: {
+            Text(L("Everything here costs graphics power, memory or battery."))
+                .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -1566,7 +1669,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func openSettings() {
         if settingsWindow == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 860),
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 760),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
                              backing: .buffered, defer: false)
             w.title = "Earth Now"
