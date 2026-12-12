@@ -1671,9 +1671,26 @@ if (!TRANSPARENT) {
 // Sternbilder (Linien von Stern zu Stern, Namen) und Deep-Sky-Objekte (Zeichen und Name) aus data/sky.json
 // (design/stars/labels.py). Die Linien liegen wie die Sterne auf der Himmelskugel; die Schrift ist ein einziges
 // Netz aus Rechtecken mit fester Größe am Bildschirm, alle Texte stehen in einer gemeinsamen Textur.
-const skyLines = new THREE.LineSegments(new THREE.BufferGeometry(),
-  new THREE.LineBasicMaterial({ color: 0x7f9bd0, transparent: true, opacity: 0, depthWrite: false }));
-skyLines.frustumCulled = false; skyLines.visible = false;
+// Linien sind in WebGL immer genau einen Bildpunkt breit; auf einem Retina-Bildschirm ist das ein Haarstrich, den man
+// kaum sieht. Deshalb wird jede Linie viermal gezeichnet, je um einen Bildpunkt versetzt: zusammen zwei Bildpunkte breit.
+const skyLineUniforms = { opacity: { value: 0 }, viewport: { value: new THREE.Vector2(1, 1) } };
+const skyLines = new THREE.Group();
+const skyLineGeo = new THREE.BufferGeometry();
+for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+  const l = new THREE.LineSegments(skyLineGeo, new THREE.ShaderMaterial({
+    uniforms: { ...skyLineUniforms, off: { value: new THREE.Vector2(ox, oy) } },
+    transparent: true, depthWrite: false,
+    vertexShader: `
+      uniform vec2 off, viewport;
+      void main() {
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position.xy += off * 2.0 / viewport * gl_Position.w;
+      }`,
+    fragmentShader: `uniform float opacity; void main() { gl_FragColor = vec4(0.62, 0.71, 0.90, opacity); }`,
+  }));
+  l.frustumCulled = false; skyLines.add(l);
+}
+skyLines.visible = false;
 const labelMat = new THREE.ShaderMaterial({
   uniforms: { atlas: { value: null }, viewport: { value: new THREE.Vector2(1, 1) }, opacity: { value: 0 } },
   transparent: true, depthWrite: false,
@@ -1706,14 +1723,14 @@ function buildSkyLabels(data) {
     latLonToVec(c[i + 1], c[i], v).multiplyScalar(R); seg.push(v.x, v.y, v.z);
     latLonToVec(c[i + 3], c[i + 2], v).multiplyScalar(R); seg.push(v.x, v.y, v.z);
   }
-  skyLines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3));
+  skyLineGeo.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3));
 
   // Was beschriftet wird: Namen der Sternbilder (mittig), je Objekt ein Zeichen und rechts daneben sein Name
   const S = 2, FONT = '-apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", sans-serif';
   const items = [];
   for (const [ra, dec, rank, la, deName, zhName] of data.names) {
     items.push({ ra, dec, text: zh ? zhName : (de ? deName : la).toUpperCase(), font: `600 ${(zh ? 11 : 9.5) * S}px ${FONT}`, track: zh ? 0.1 : 0.16,
-      centre: true, tint: [0.56, 0.68, 0.92, [0, 0.95, 0.8, 0.62][rank]], order: rank * 10 });
+      centre: true, tint: [0.70, 0.80, 0.98, [0, 1, 0.9, 0.78][rank]], order: rank * 10 });
   }
   for (const [ra, dec, kind, mag, desig, en, deName] of data.dso) {
     const name = zh ? (desig ? '' : en) : de ? deName : en;
@@ -1777,8 +1794,9 @@ function updateSkyLabels(dark) {
   const on = wanted && !!skyTexts;
   skyLines.visible = skyLabels.visible = on;
   if (!on) return;
-  const k = 0.5 + 0.5 * dark;                                     // über der Tagseite zurückhaltender: dort sind auch nur die hellsten Sterne zu sehen
-  skyLines.material.opacity = 0.34 * k;
+  const k = 0.75 + 0.25 * dark;                                   // über der Tagseite etwas zurückhaltender: dort sind auch nur die hellsten Sterne zu sehen
+  skyLineUniforms.opacity.value = 0.26 * k;
+  skyLineUniforms.viewport.value.set(innerWidth, innerHeight).multiplyScalar(renderer.getPixelRatio());
   labelMat.uniforms.opacity.value = k;
   labelMat.uniforms.viewport.value.set(innerWidth, innerHeight);
   // Schriften, die sich überdecken würden, weichen der wichtigeren. Verdeckt die Erde den Ort, zählt die Schrift nicht mit.

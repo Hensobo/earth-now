@@ -1051,6 +1051,8 @@ struct MenuBodyTile: View {
     let planet: Planet
     let active: Bool
     let action: () -> Void
+    /// Tells the panel which body the pointer is over, so the heading can name it
+    var hovering: (Bool) -> Void = { _ in }
     @StateObject private var hover = HoverState()
     var body: some View {
         Button(action: action) {
@@ -1074,7 +1076,7 @@ struct MenuBodyTile: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hover.on = $0 }
+        .onHover { hover.on = $0; hovering($0) }
         .help(planet.title)
         .accessibilityLabel(planet.title)
         .accessibilityAddTraits(active ? .isSelected : [])
@@ -1106,10 +1108,60 @@ struct MenuSwitch: View {
     }
 }
 
-/// The upper part of the menu bar menu: planet, view and motion. Stays open while you try things.
+/// The body under the pointer in the menu's top row
+final class MenuPointer: ObservableObject { @Published var planet: Planet? }
+
+/// What the plain rows at the bottom of the menu do (the app delegate fills these in)
+struct MenuActions {
+    var settings: () -> Void = {}
+    var toggleLogin: () -> Void = {}
+    var reload: () -> Void = {}
+    var about: () -> Void = {}
+    var updates: () -> Void = {}
+    var support: () -> Void = {}
+    var quit: () -> Void = {}
+}
+
+/// State the menu shows that does not live in the settings
+final class MenuState: ObservableObject {
+    static let shared = MenuState()
+    @Published var opensAtLogin = false
+}
+
+/// A plain row like a standard menu item: text, optional checkmark, optional shortcut
+struct MenuTextRow: View {
+    let title: String
+    var checked = false
+    var shortcut = ""
+    let action: () -> Void
+    @StateObject private var hover = HoverState()
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)).opacity(checked ? 1 : 0).frame(width: 12)
+                Text(title).font(.system(size: 13)).lineLimit(1)
+                Spacer(minLength: 0)
+                Text(shortcut).font(.system(size: 13)).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(hover.on ? 0.08 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover.on = $0 }
+        .accessibilityAddTraits(checked ? .isSelected : [])
+    }
+}
+
+/// The menu bar menu: planet, view, motion, switches and the plain rows. It is a window of its own, not an
+/// NSMenu: while an NSMenu is open the system holds back the web view's requests (the Ultra tiles never
+/// arrived), and a window can stay open while you try things.
 struct MenuPanel: View {
     @ObservedObject var store = Store.shared
-    /// Called when the list of rows changes (another planet has other views), so the menu can close.
+    @ObservedObject var state = MenuState.shared
+    @StateObject private var pointer = MenuPointer()
+    var actions = MenuActions()
+    /// Called when the list of rows changes (another planet has other views), so the window can resize.
     var bodyChanged: () -> Void = {}
 
     private func heading(_ text: String, detail: String? = nil) -> some View {
@@ -1125,11 +1177,16 @@ struct MenuPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if showsPlanets {
-                heading(store.config.currentBody.heading, detail: store.config.currentBody.title)
+                // The heading names the body under the pointer (over Pluto it reads "Dwarf Planet"), else the chosen one
+                let named = pointer.planet ?? store.config.currentBody
+                heading(named.heading, detail: named.title)
                 HStack(spacing: 0) {
                     ForEach(Planet.allCases) { b in
                         let active = store.config.currentBody == b
-                        MenuBodyTile(planet: b, active: active) { store.setBody(b); bodyChanged() }
+                        MenuBodyTile(planet: b, active: active, action: { store.setBody(b); bodyChanged() },
+                                     hovering: { over in
+                                         if over { pointer.planet = b } else if pointer.planet == b { pointer.planet = nil }
+                                     })
                     }
                 }
                 .padding(.horizontal, 6).padding(.bottom, 3)
@@ -1178,26 +1235,139 @@ struct MenuPanel: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 2).padding(.top, 2).padding(.bottom, 4)
+            line
+            MenuTextRow(title: L("Settings…"), shortcut: "⌘ ,", action: actions.settings)
+            MenuTextRow(title: L("Open at Login"), checked: state.opensAtLogin, action: actions.toggleLogin)
+            MenuTextRow(title: L("Reload"), shortcut: "⌘ R", action: actions.reload)
+            line
+            MenuTextRow(title: L("About Earth Now"), action: actions.about)
+            MenuTextRow(title: L("Check for Updates…"), action: actions.updates)
+            MenuTextRow(title: L("Support Earth Now…"), action: actions.support)
+            MenuTextRow(title: L("Quit Earth Now"), shortcut: "⌘ Q", action: actions.quit)
         }
-        .padding(.horizontal, 6).padding(.top, 2).padding(.bottom, 4)
+        .padding(.horizontal, 6).padding(.top, 4).padding(.bottom, 6)
         .frame(width: 290)
+    }
+}
+
+/// The window that holds the menu. It can become key (for Escape and shortcuts) without activating the app.
+final class MenuWindow: NSPanel {
+    override var canBecomeKey: Bool { true }
+}
+
+/// Shows the menu under the menu bar icon and closes it on a click elsewhere, on Escape or when another app comes forward.
+final class MenuWindowController {
+    private var window: MenuWindow?
+    private var host: NSHostingView<MenuPanel>?
+    private var monitors: [Any] = []
+    private weak var button: NSStatusBarButton?
+    private let actions: MenuActions
+    init(actions: MenuActions) { self.actions = actions }
+
+    var isOpen: Bool { window?.isVisible == true }
+
+    func toggle(from button: NSStatusBarButton) { isOpen ? close() : open(from: button) }
+
+    private func open(from button: NSStatusBarButton) {
+        self.button = button
+        MenuState.shared.opensAtLogin = SMAppService.mainApp.status == .enabled
+        var a = actions
+        // Every plain row closes the menu first, like a standard menu item
+        func closing(_ f: @escaping () -> Void) -> () -> Void { { [weak self] in self?.close(); f() } }
+        a.settings = closing(actions.settings); a.toggleLogin = closing(actions.toggleLogin); a.reload = closing(actions.reload)
+        a.about = closing(actions.about); a.updates = closing(actions.updates); a.support = closing(actions.support); a.quit = closing(actions.quit)
+        let host = NSHostingView(rootView: MenuPanel(actions: a, bodyChanged: { [weak self] in
+            DispatchQueue.main.async { self?.layout() }
+        }))
+        self.host = host
+        // Behind the content: the system's glass (macOS 26 and later), before that the menu material
+        let back: NSView
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView()
+            glass.cornerRadius = 13
+            glass.contentView = host
+            back = glass
+        } else {
+            let fx = NSVisualEffectView()
+            fx.material = .menu; fx.blendingMode = .behindWindow; fx.state = .active
+            fx.wantsLayer = true; fx.layer?.cornerRadius = 10; fx.layer?.cornerCurve = .continuous; fx.layer?.masksToBounds = true
+            host.translatesAutoresizingMaskIntoConstraints = false
+            fx.addSubview(host)
+            NSLayoutConstraint.activate([host.leadingAnchor.constraint(equalTo: fx.leadingAnchor), host.trailingAnchor.constraint(equalTo: fx.trailingAnchor),
+                                         host.topAnchor.constraint(equalTo: fx.topAnchor), host.bottomAnchor.constraint(equalTo: fx.bottomAnchor)])
+            back = fx
+        }
+        let w = MenuWindow(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        w.isOpaque = false; w.backgroundColor = .clear; w.hasShadow = true
+        w.level = .popUpMenu
+        w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        w.isReleasedWhenClosed = false
+        w.contentView = back
+        window = w
+        layout()
+        w.makeKeyAndOrderFront(nil)
+        // after the click has ended, or the button drops the highlight again
+        DispatchQueue.main.async { [weak self] in if self?.isOpen == true { button.highlight(true) } }
+        // Close on a click anywhere else …
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in self?.close() }) { monitors.append(m) }
+        // … on Escape, and run the shortcuts the rows show
+        if let m = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown], handler: { [weak self] e in
+            guard let self, self.isOpen else { return e }
+            if e.type != .keyDown {
+                // A click in one of the app's other windows closes the menu; a click on the menu bar icon is left to its own action
+                if e.window !== self.window && e.window !== self.button?.window { self.close() }
+                return e
+            }
+            if e.keyCode == 53 { self.close(); return nil }
+            if e.modifierFlags.contains(.command), let k = e.charactersIgnoringModifiers {
+                if k == "," { self.close(); self.actions.settings(); return nil }
+                if k == "r" { self.close(); self.actions.reload(); return nil }
+                if k == "q" { self.actions.quit(); return nil }
+            }
+            return e
+        }) { monitors.append(m) }
+        NotificationCenter.default.addObserver(self, selector: #selector(spaceChanged), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(spaceChanged), name: NSWorkspace.didActivateApplicationNotification, object: nil)
+    }
+
+    @objc private func spaceChanged() { close() }
+
+    /// Size from the content, top left corner under the menu bar icon, kept on the screen
+    private func layout() {
+        guard let w = window, let host, let bw = button?.window else { return }
+        let size = host.fittingSize
+        let anchor = bw.frame
+        let screen = (bw.screen ?? NSScreen.main)?.visibleFrame ?? .zero
+        var x = anchor.minX
+        if x + size.width > screen.maxX - 8 { x = screen.maxX - 8 - size.width }
+        w.setFrame(NSRect(x: max(screen.minX + 8, x), y: anchor.minY - 5 - size.height, width: size.width, height: size.height), display: true)
+    }
+
+    func close() {
+        guard window != nil else { return }
+        monitors.forEach { NSEvent.removeMonitor($0) }; monitors = []
+        NotificationCenter.default.removeObserver(self)
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        button?.highlight(false)
+        window?.orderOut(nil); window = nil; host = nil
     }
 }
 
 // MARK: - App
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate {
     var windows: [NSWindow] = []
     var statusItem: NSStatusItem!
     var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ n: Notification) {
         // Debug/CI: EARTHNOW_MENU_SNAPSHOT=/path.png saves an image of the menu bar panel and quits
-        // (nothing else starts: no desktop window, no menu bar icon). The system draws the glass behind it.
+        // (nothing else starts: no desktop window, no menu bar icon). In the app the menu material lies behind it.
         if let out = ProcessInfo.processInfo.environment["EARTHNOW_MENU_SNAPSHOT"] {
             if let a = ProcessInfo.processInfo.environment["EARTHNOW_APPEARANCE"] {
                 NSApp.appearance = NSAppearance(named: a == "dark" ? .darkAqua : .aqua)
             }
+            MenuState.shared.opensAtLogin = true
             let v = NSHostingView(rootView: MenuPanel().background(Color(nsColor: .windowBackgroundColor)))
             v.frame = NSRect(origin: .zero, size: v.fittingSize)
             let w = NSWindow(contentRect: v.frame, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -1217,9 +1387,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = NSImage(systemSymbolName: "globe.europe.africa.fill", accessibilityDescription: "Earth Now")
-        let menu = NSMenu()
-        menu.delegate = self
-        statusItem.menu = menu
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(toggleMenu)
 
         rebuildWindows()
         NotificationCenter.default.addObserver(self, selector: #selector(rebuildWindows),
@@ -1339,38 +1508,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
 
-    // MARK: Menu bar (rebuilt every time it opens)
+    // MARK: Menu bar
 
-    func menuNeedsUpdate(_ m: NSMenu) {
-        m.removeAllItems()
-        // Planet, view and motion: one panel drawn like Apple's own menus
-        let panel = NSHostingView(rootView: MenuPanel(bodyChanged: { [weak m] in m?.cancelTracking() }))
-        panel.frame = NSRect(origin: .zero, size: panel.fittingSize)
-        let panelItem = NSMenuItem()
-        panelItem.view = panel
-        m.addItem(panelItem)
-        m.addItem(.separator())
-        let settings = NSMenuItem(title: L("Settings…"), action: #selector(openSettings), keyEquivalent: ",")
-        settings.target = self
-        m.addItem(settings)
-        let login = NSMenuItem(title: L("Open at Login"), action: #selector(toggleLoginItem), keyEquivalent: "")
-        login.target = self
-        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        m.addItem(login)
-        let reload = NSMenuItem(title: L("Reload"), action: #selector(rebuildWindows), keyEquivalent: "r")
-        reload.target = self
-        m.addItem(reload)
-        m.addItem(.separator())
-        let about = NSMenuItem(title: L("About Earth Now"), action: #selector(showAbout), keyEquivalent: "")
-        about.target = self
-        m.addItem(about)
-        let updates = NSMenuItem(title: L("Check for Updates…"), action: #selector(checkForUpdates), keyEquivalent: "")
-        updates.target = self
-        m.addItem(updates)
-        let support = NSMenuItem(title: L("Support Earth Now…"), action: #selector(openSupport), keyEquivalent: "")
-        support.target = self
-        m.addItem(support)
-        m.addItem(NSMenuItem(title: L("Quit Earth Now"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    private lazy var menuActions = MenuActions(
+        settings: { [unowned self] in openSettings() }, toggleLogin: { [unowned self] in toggleLoginItem() },
+        reload: { [unowned self] in rebuildWindows() }, about: { [unowned self] in showAbout() },
+        updates: { [unowned self] in checkForUpdates() }, support: { [unowned self] in openSupport() },
+        quit: { NSApp.terminate(nil) })
+    private lazy var menuWindow = MenuWindowController(actions: menuActions)
+
+    @objc func toggleMenu() {
+        guard let b = statusItem.button else { return }
+        menuWindow.toggle(from: b)
     }
 
     @objc func toggleLoginItem() {
