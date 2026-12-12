@@ -412,7 +412,7 @@ struct ViewPreset: Codable, Identifiable, Equatable {
     static let builtins: [ViewPreset] = [
         .init(name: L("Whole Earth"), symbol: "globe.europe.africa", zoom: 0.62, pitch: 0, heading: 0, tilt: 18, fov: 30, x: 0, y: 0, builtin: true),
         .init(name: L("Close-up"), symbol: "circle.bottomhalf.filled", zoom: 2.2, pitch: 20, heading: 0, tilt: 0, fov: 30, x: 0, y: -0.35, builtin: true),
-        .init(name: L("Horizon"), symbol: "sunrise", zoom: 4.2, pitch: 66, heading: 0, tilt: 0, fov: 50, x: 0, y: 0, builtin: true),
+        .init(name: L("Horizon"), symbol: "sun.horizon.fill", zoom: 4.2, pitch: 66, heading: 0, tilt: 0, fov: 50, x: 0, y: 0, builtin: true),
         .init(name: L("Side View"), symbol: "circle.righthalf.filled", zoom: 1.25, pitch: 0, heading: 0, tilt: 20, fov: 30, x: 0.55, y: 0, builtin: true, mirrorable: true),
         .init(name: L("Far Out"), symbol: "smallcircle.filled.circle", zoom: 0.3, pitch: 0, heading: 0, tilt: 18, fov: 30, x: 0, y: 0, builtin: true),
         .init(name: L("ISS Chase"), symbol: "airplane", zoom: 0.62, pitch: 0, heading: 0, tilt: 0, fov: 30, x: 0, y: 0, builtin: true, motion: .issChase),
@@ -993,6 +993,17 @@ struct SettingsView: View {
 
 // MARK: - Menu bar panel
 
+/// An SF Symbol fitted into a square, so that it sits in the exact middle of its round background.
+/// (As text, every symbol brings its own margins and baseline and ends up slightly off centre.)
+struct MenuSymbol: View {
+    let name: String
+    let size: CGFloat
+    var body: some View {
+        Image(systemName: name).resizable().scaledToFit().font(.system(size: size, weight: .semibold))
+            .frame(width: size, height: size)
+    }
+}
+
 /// Whether the pointer is over a row (an ObservableObject, see the note on @State at SettingsUIState)
 final class HoverState: ObservableObject { @Published var on = false }
 
@@ -1011,8 +1022,7 @@ struct MenuRow<Trailing: View>: View {
                 HStack(spacing: 9) {
                     ZStack {
                         Circle().fill(active ? Color.accentColor : Color.primary.opacity(0.1))
-                        Image(systemName: symbol).font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(active ? Color.white : Color.primary)
+                        MenuSymbol(name: symbol, size: 14).foregroundStyle(active ? Color.white : Color.primary)
                     }
                     .frame(width: 24, height: 24)
                     Text(title).font(.system(size: 13)).lineLimit(1)
@@ -1045,7 +1055,13 @@ struct MenuBodyTile: View {
     var body: some View {
         Button(action: action) {
             Group {
-                if let img = planet.thumbnail { Image(nsImage: img).resizable().interpolation(.high) }
+                // In the thumbnails the globe fills 87 % of the picture, with black around it. Enlarged by that
+                // much, the globe's edge is the edge of the tile and the ring sits evenly around it.
+                // (Saturn keeps its rings, the Sun its corona.)
+                if let img = planet.thumbnail {
+                    Image(nsImage: img).resizable().interpolation(.high)
+                        .scaleEffect(planet == .saturn || planet == .sun ? 1 : 128.0 / 111.0)
+                }
                 else { Image(systemName: "circle.fill").resizable().foregroundStyle(.secondary) }
             }
             .frame(width: 20, height: 20)
@@ -1075,8 +1091,7 @@ struct MenuSwitch: View {
             VStack(spacing: 4) {
                 ZStack {
                     Circle().fill(isOn ? Color.accentColor : Color.primary.opacity(0.1))
-                    Image(systemName: symbol).font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(isOn ? Color.white : Color.primary)
+                    MenuSymbol(name: symbol, size: 18).foregroundStyle(isOn ? Color.white : Color.primary)
                 }
                 .frame(width: 34, height: 34)
                 Text(title).font(.system(size: 11)).lineLimit(1).minimumScaleFactor(0.85)
@@ -1130,8 +1145,7 @@ struct MenuPanel: View {
                             ForEach([true, false], id: \.self) { left in
                                 Button { store.earthLeft = left } label: {
                                     // Filled like the chosen row: white on the accent colour reads on any background
-                                    Image(systemName: left ? "circle.lefthalf.filled" : "circle.righthalf.filled")
-                                        .font(.system(size: 11, weight: .medium))
+                                    MenuSymbol(name: left ? "circle.lefthalf.filled" : "circle.righthalf.filled", size: 12)
                                         .foregroundStyle(store.earthLeft == left ? Color.white : Color.primary)
                                         .frame(width: 22, height: 22)
                                         .background(Circle().fill(store.earthLeft == left ? Color.accentColor : Color.primary.opacity(0.1)))
