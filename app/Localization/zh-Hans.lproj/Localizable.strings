@@ -160,3 +160,4 @@
 "Celestial Body" = "天体";
 "3D Sun with solar storms (uses more graphics power)" = "3D 太阳与太阳风暴（更耗图形性能）";
 "Shows the Sun as it looks in hydrogen light, with a flowing surface and prominences. The motion is modelled; where the active regions sit on the side facing Earth comes from NASA's current image." = "以氢光下的样貌显示太阳，表面流动并带有日珥。运动为模拟；朝向地球一侧活动区的位置来自 NASA 的最新图像。";
+"Some settings only affect Earth or the Sun." = "部分设置仅对地球或太阳生效。";

@@ -1025,24 +1025,21 @@ struct SettingsView: View {
 
     private var displaySection: some View {
         Section {
-            if store.config.currentBody == .earth {
-                Picker(selection: $store.config.clouds) {
-                    ForEach(CloudMode.allCases) { Text($0.title).tag($0) }
-                } label: { row(L("Clouds"), "cloud.fill", .cyan) }
-                .pickerStyle(.segmented)
-            }
-            if store.config.currentBody == .earth {
-                Toggle(isOn: $store.config.iss) { row(L("Show the ISS (live position)"), "dot.radiowaves.up.forward", .gray) }
-                if store.config.iss { Toggle(isOn: $store.config.issPath) { row(L("Show its orbit"), "circle.dashed", .gray) } }
-                Toggle(isOn: $store.config.skyLabels) { row(L("Show constellations & deep-sky objects"), "sparkles", .indigo) }
-                    .help(L("Draws the constellation figures with their names and marks nebulae, star clusters and galaxies"))
-            }
-            if [.earth, .jupiter, .saturn].contains(store.config.currentBody) {
-                // Without planets (version 1.1) this switch only shows or hides Earth's auroras.
-                Toggle(isOn: $store.config.fx) { row(showsPlanets ? L("Aurora & storm animations") : L("Show auroras (live from NOAA)"), "wand.and.stars", .green) }
-            }
+            // Every setting is always shown, whichever body is selected: nobody should have to step through
+            // the bodies to find a switch. The footer says that some only affect Earth or the Sun.
+            Picker(selection: $store.config.clouds) {
+                ForEach(CloudMode.allCases) { Text($0.title).tag($0) }
+            } label: { row(L("Clouds"), "cloud.fill", .cyan) }
+            .pickerStyle(.segmented)
+            Toggle(isOn: $store.config.iss) { row(L("Show the ISS (live position)"), "dot.radiowaves.up.forward", .gray) }
+            if store.config.iss { Toggle(isOn: $store.config.issPath) { row(L("Show its orbit"), "circle.dashed", .gray) } }
+            Toggle(isOn: $store.config.skyLabels) { row(L("Show constellations & deep-sky objects"), "sparkles", .indigo) }
+                .help(L("Draws the constellation figures with their names and marks nebulae, star clusters and galaxies"))
+            // Without planets (version 1.1) this switch only shows or hides Earth's auroras.
+            Toggle(isOn: $store.config.fx) { row(showsPlanets ? L("Aurora & storm animations") : L("Show auroras (live from NOAA)"), "wand.and.stars", .green) }
             Toggle(isOn: $store.config.hud) { row(L("Show time & sun position"), "clock.fill", .orange) }
         } footer: {
+            if showsPlanets && store.config.currentBody != .earth { onlySomeBodiesNote.padding(.bottom, 4) }
             // Credits (EUMETSAT requires this notice when its cloud data is shown)
             VStack(alignment: .leading, spacing: 4) {
                 Text(showsPlanets
@@ -1065,7 +1062,7 @@ struct SettingsView: View {
     // Everything that costs graphics power, memory or battery, in one place
     private var qualitySection: some View {
         Section {
-            if store.config.currentBody == .earth {
+            Group {
                 Picker(selection: $store.config.detail) {
                     ForEach(TextureDetail.allCases) { Text($0.title).tag($0) }
                 } label: { row(L("Texture detail"), "square.stack.3d.up.fill", .blue) }
@@ -1087,7 +1084,7 @@ struct SettingsView: View {
                     Toggle(isOn: $store.config.aurora3d) { row(L("3D auroras (uses more graphics power)"), "wand.and.stars", .green) }
                 }
             }
-            if store.config.currentBody == .sun {
+            if showsPlanets {
                 Toggle(isOn: $store.config.sun3d) { row(L("3D Sun with solar storms (uses more graphics power)"), "sun.max.fill", .orange) }
                     .help(L("Shows the Sun as it looks in hydrogen light, with a flowing surface and prominences. The motion is modelled; where the active regions sit on the side facing Earth comes from NASA's current image."))
             }
@@ -1095,9 +1092,17 @@ struct SettingsView: View {
                 row(L("Maximum quality (60 fps, full resolution – uses more battery)"), "bolt.fill", .yellow)
             }
         } footer: {
-            Text(L("Everything here costs graphics power, memory or battery."))
-                .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L("Everything here costs graphics power, memory or battery."))
+                    .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                if showsPlanets && store.config.currentBody != .earth { onlySomeBodiesNote }
+            }
         }
+    }
+
+    private var onlySomeBodiesNote: some View {
+        Text(L("Some settings only affect Earth or the Sun."))
+            .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func slider(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>,

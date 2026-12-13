@@ -158,3 +158,4 @@
 "Celestial Body" = "Himmelskörper";
 "3D Sun with solar storms (uses more graphics power)" = "3D-Sonne mit Sonnenstürmen (braucht mehr Grafikleistung)";
 "Shows the Sun as it looks in hydrogen light, with a flowing surface and prominences. The motion is modelled; where the active regions sit on the side facing Earth comes from NASA's current image." = "Zeigt die Sonne so, wie sie im Wasserstofflicht aussieht, mit strömender Oberfläche und Protuberanzen. Die Bewegung ist gerechnet; wo die aktiven Regionen auf der erdzugewandten Seite sitzen, kommt aus der aktuellen Aufnahme der NASA.";
+"Some settings only affect Earth or the Sun." = "Manche Einstellungen wirken nur auf die Erde oder die Sonne.";
