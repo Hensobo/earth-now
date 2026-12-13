@@ -46,6 +46,7 @@ import { ISS } from './iss.js';
 //   fps, hud (0/1), clouds (live|static|off), warp (Zeitraffer-Faktor)
 //   fx       Polarlichter & Sturm-Animationen (0/1); kp=0..9 legt die Polarlicht-Aktivität fest (Tests)
 //   aurora3d Erde: Polarlichter als 3D-Vorhänge (1, mehr GPU) statt flach (0, sparsam)
+//   sun3d    Sonne: Kugel mit strömender Oberfläche und Protuberanzen (1, mehr GPU) statt der Scheibe mit dem Live-Bild (0)
 //   clouds3d Erde: Wolken mit Höhe, Licht- und Schattenseite (1, mehr GPU) statt flach (0, sparsam)
 //   detail   standard | high | ultra: high = Nachtlichter und Wolken in 8K; ultra = dazu volle
 //            NASA-Auflösung rund um den Blickpunkt (Kacheln aus ultraBase, z. B. ultraBase=ultra/)
@@ -63,7 +64,7 @@ const P = new URLSearchParams(location.search);
 const cfg = {
   body: 'earth', motion: 'orbit', speed: 0.4, lat: 28, lon: 10, place: '',
   zoom: 0.62, pitch: 0, heading: 0, tilt: 18, fov: 30, x: 0, y: 0,
-  fps: 30, hud: false, clouds: 'live', warp: 1, fx: true, aurora3d: false, clouds3d: false, detail: 'standard', ultraBase: '', iss: true, issPath: true, skyLabels: false, sunoff: -55, dpr: 0,
+  fps: 30, hud: false, clouds: 'live', warp: 1, fx: true, aurora3d: false, clouds3d: false, sun3d: false, detail: 'standard', ultraBase: '', iss: true, issPath: true, skyLabels: false, sunoff: -55, dpr: 0,
   ...(window.__initialConfig || {}),
 };
 for (const [k, v] of P) {
@@ -1676,21 +1677,20 @@ const STORMS = {
   saturn: { amount: 0.6, vortex: [0, 0, 0.001] },
 };
 const stormsActive = () => cfg.fx && !!STORMS[shownBody];
+const sunActive = () => cfg.fx && cfg.sun3d && shownBody === 'sun';
 
 // --- Sonne -----------------------------------------------------------------------
-// Eine zur Kamera gedrehte Fläche: Sonnenscheibe mit Randverdunkelung und Korona. In der App
-// liegt darauf das aktuelle Bild des NASA Solar Dynamics Observatory (über earth://app/remote/…,
-// die App lädt es, weil der NASA-Server keine Browser-Zugriffe von anderen Seiten erlaubt).
+// Normale Ansicht: eine zur Kamera gedrehte Scheibe mit Randverdunkelung und weichem Schein. In der App liegt
+// darauf das aktuelle Bild des SDO im sichtbaren Licht, mit den Sonnenflecken von heute.
 const SUN_EXTENT = 3.2;   // Fläche reicht bis 3,2 Sonnenradien (Korona)
 const sunMat = new THREE.ShaderMaterial({
-  uniforms: { time: { value: 0 }, sdo: { value: emptyTex }, hasSdo: { value: 0 }, sdoCenter: { value: new THREE.Vector2(0.5, 0.5) }, sdoRadius: { value: 0.45 },
-              aia: { value: emptyTex }, hasAia: { value: 0 }, aiaRadius: { value: 0.4 } },
+  uniforms: { time: { value: 0 }, sdo: { value: emptyTex }, hasSdo: { value: 0 }, sdoCenter: { value: new THREE.Vector2(0.5, 0.5) }, sdoRadius: { value: 0.45 } },
   transparent: true, depthWrite: false,
   vertexShader: /* glsl */`
     varying vec2 vP;
     void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
-    uniform float time, hasSdo, sdoRadius, hasAia, aiaRadius; uniform vec2 sdoCenter; uniform sampler2D sdo, aia;
+    uniform float time, hasSdo, sdoRadius; uniform vec2 sdoCenter; uniform sampler2D sdo;
     varying vec2 vP;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float noise(vec2 p) {
@@ -1699,25 +1699,6 @@ const sunMat = new THREE.ShaderMaterial({
     }
     void main() {
       float r = length(vP);
-      if (hasAia > 0.5) {
-        // Aufnahme des SDO im extremen Ultraviolett (304 Å): die Chromosphäre mit ihren aktiven Regionen und,
-        // über den Rand hinaus, den Protuberanzen, so wie sie gerade sind. Nichts davon ist gerechnet.
-        vec2 uv = vec2(0.5) + vP * aiaRadius;   // Norden der Sonne ist im Bild oben
-        vec3 px = max(texture2D(aia, uv).rgb - 0.012, 0.0);
-        // Das Bild endet bei etwa 1,26 Sonnenradien; unten steht eine Zeile mit Datum, die nicht ins Bild gehört
-        float keep = (1.0 - smoothstep(1.16, 1.24, r)) * smoothstep(0.045, 0.06, uv.y) * step(uv.y, 1.0) * step(0.0, uv.x) * step(uv.x, 1.0);
-        px *= keep;
-        float d = max(r - 1.0, 0.0);
-        float ang = atan(vP.y, vP.x);
-        float streak = 0.55 + 0.45 * noise(vec2(ang * 7.0, 1.0)) * noise(vec2(ang * 23.0, 3.0));
-        float fade = 1.0 - smoothstep(${(SUN_EXTENT * 0.6).toFixed(2)}, ${SUN_EXTENT.toFixed(2)}, r);
-        vec3 halo = vec3(1.0, 0.30, 0.07) * (exp(-d * 14.0) * 0.10 + exp(-d * 2.2) * streak * 0.03) * fade * fade * smoothstep(0.98, 1.03, r);
-        vec3 c = px + halo;
-        float al = max(1.0 - smoothstep(1.0, 1.02, r), clamp(max(c.r, max(c.g, c.b)) * 1.6, 0.0, 1.0));
-        gl_FragColor = vec4(c, al);
-        #include <colorspace_fragment>
-        return;
-      }
       // Scheibe. Für den äußersten Rand wird das Bild knapp innerhalb abgetastet: Der Rand des SDO-Bildes ist
       // nur etwa 1000 Bildpunkte fein und sähe aus der Nähe wie eine Treppe aus.
       vec2 q0 = vP * min(1.0, 0.985 / max(r, 1e-4));
@@ -1726,7 +1707,8 @@ const sunMat = new THREE.ShaderMaterial({
       float limb = 1.0 - 0.78 * (1.0 - mu) - 0.12 * (1.0 - mu) * (1.0 - mu);  // Randverdunkelung
       vec3 disc;
       if (hasSdo > 0.5) {
-        disc = texture2D(sdo, sdoCenter + q0 * sdoRadius).rgb * 1.08;   // Norden oben (stand vorher auf dem Kopf)
+        disc = texture2D(sdo, sdoCenter + q0 * sdoRadius).rgb * 1.08;   // Norden oben
+        disc = mix(disc, vec3(dot(disc, vec3(0.35, 0.5, 0.15))) * vec3(1.0, 0.84, 0.46), 0.35) * vec3(1.0, 1.04, 0.92);   // das Orange etwas zurückgenommen
       } else {
         vec2 q = q0 / max(mu, 0.15) * 60.0;
         float gran = noise(q + time * 0.02) * 0.6 + noise(q * 2.1 - time * 0.015) * 0.4;   // Granulation
@@ -1756,19 +1738,412 @@ const sunMat = new THREE.ShaderMaterial({
     }`,
 });
 sunMat.premultipliedAlpha = true;   // der Schein ist Licht: Farbe wird addiert, nicht mit der Deckkraft abgedunkelt
-const sunMesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * SUN_EXTENT, 2 * SUN_EXTENT), sunMat);
+const sunFlat = new THREE.Mesh(new THREE.PlaneGeometry(2 * SUN_EXTENT, 2 * SUN_EXTENT), sunMat);
+sunFlat.renderOrder = 5;
+
+// 3D-Ansicht (sun3d):
+// Die Sonne, wie man sie im H-alpha-Licht sieht: eine Kugel aus feinen, strömenden Fasern, ein heller Rand
+// mit Spikulen und darüber Protuberanzen aus faserigem Gas. Bewegung und Form sind gerechnet. Wo die aktiven Regionen sitzen, kommt in der App aus der
+// aktuellen Aufnahme des NASA Solar Dynamics Observatory (304 Å, über earth://app/remote/…, die App lädt
+// sie, weil der NASA-Server keine Browser-Zugriffe von anderen Seiten erlaubt). Die Rückseite der Sonne
+// sieht das SDO nicht: Dort und ohne Aufnahme stehen die Regionen in den Aktivitätsgürteln beiderseits
+// des Äquators, wo sie auf der Sonne vorkommen.
+const SUN_CORONA = 3.2;    // Korona-Hülle reicht bis 3,2 Sonnenradien
+const SUN_NOISE = /* glsl */`
+  float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float n3(vec3 x) {
+    vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }
+  float fbm3(vec3 p) { return n3(p) * 0.5 + n3(p * 2.03 + 7.1) * 0.3 + n3(p * 4.11 + 3.7) * 0.2; }`;
+const SUN_SITES = 10;
+const sunSites = Array.from({ length: SUN_SITES }, () => new THREE.Vector4(0, 0, 0, 0));    // Richtung, Stärke
+const sunSurfMat = new THREE.ShaderMaterial({
+  uniforms: { time: { value: 0 }, camPos: { value: camera.position }, sites: { value: sunSites } },
+  transparent: true,   // nur damit die Kugel nach den Sternen gezeichnet wird (renderOrder)
+  vertexShader: /* glsl */`
+    varying vec3 vPos;
+    void main() { vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */`
+    uniform float time; uniform vec3 camPos; uniform vec4 sites[${SUN_SITES}];
+    varying vec3 vPos;
+    ${SUN_NOISE}
+    // Büschel: Die Oberfläche ist in Zellen geteilt; von der Mitte jeder Zelle strahlen feine, leicht gedrehte
+    // Fasern aus, zwischen den Zellen liegen dunkle Gassen. So sehen die Fibrillen der Chromosphäre im
+    // H-alpha-Licht aus (Rosetten um die Knoten des Magnetfelds).
+    vec3 h33(vec3 p) {
+      return fract(sin(vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)))) * 43758.5453);
+    }
+    float tufts(vec3 p, float freq, float hairs, float px) {
+      vec3 q = p * freq, ci = floor(q), cf = fract(q);
+      float d1 = 9.0, d2 = 9.0; vec3 best = vec3(0.0), id = vec3(0.0);
+      for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+        vec3 g = vec3(float(x), float(y), float(z));
+        vec3 r = g + h33(ci + g) - cf;
+        float d = dot(r, r);
+        if (d < d1) { d2 = d1; d1 = d; best = r; id = ci + g; } else if (d < d2) d2 = d;
+      }
+      d1 = sqrt(d1); d2 = sqrt(d2);
+      float seed = h3(id);
+      vec3 e1 = normalize(cross(p, vec3(0.31, 0.92, 0.24))), e2 = cross(p, e1);
+      // Winkel um die Zellmitte, mit dem Abstand verdreht: Das krümmt die Fasern zu Wirbeln
+      float a = atan(dot(-best, e2), dot(-best, e1)) + d1 * (seed - 0.5) * 5.0 + (n3(q * 2.3) - 0.5) * 2.2 + time * (seed - 0.5) * 0.05;
+      vec2 ring = vec2(cos(a), sin(a));
+      float flow = d1 * 3.0 - time * (0.05 + 0.08 * seed);   // die Fasern wandern nach außen
+      float coarse = n3(vec3(ring * hairs, flow + seed * 31.0));
+      float fine = n3(vec3(ring * hairs * 3.1, flow * 1.7 + seed * 57.0));
+      // Was feiner als ein Bildpunkt wäre, wird weggelassen statt zu flimmern
+      float keep = 1.0 - smoothstep(0.5, 1.3, px * freq * hairs * 3.1 / max(d1, 0.15));
+      float hair = coarse * 0.5 + mix(0.5, fine, keep) * 0.5;
+      hair = smoothstep(0.36, 0.68, hair);
+      float lane = smoothstep(0.0, 0.22, d2 - d1);        // dunkle Gassen am Zellrand
+      float core = 1.0 - smoothstep(0.0, 0.35, d1);       // helle Mitte
+      return hair * (0.35 + 0.65 * lane) * (0.75 + 0.5 * core) + core * core * 0.25;
+    }
+    void main() {
+      vec3 p = normalize(vPos);
+      float mu = max(dot(p, normalize(camPos - vPos)), 0.0);
+      float px = length(fwidth(vPos));
+      // Die Zellen verformen sich langsam mit einer großen Strömung
+      vec3 g1 = vec3(n3(p * 2.6 + vec3(0.0, time * 0.006, 0.0)), n3(p * 2.6 + 5.2), n3(p * 2.6 + vec3(9.1, 0.0, time * 0.005))) - 0.5;
+      vec3 pw = normalize(p + g1 * 0.06);
+      float big = tufts(pw, 17.0, 9.0, px);
+      float small = tufts(pw, 41.0, 6.0, px);
+      float tiny = px * 95.0 < 0.5 ? tufts(pw, 95.0, 4.0, px) : 0.42;   // nur aus der Nähe
+      float cells = fbm3(p * 9.0 + g1 * 3.0 + vec3(time * 0.01, 0.0, 0.0));
+      float fine = small;
+      float v = (big - 0.42) * 0.9 + (small - 0.42) * 1.0 + (tiny - 0.42) * 0.7 + (cells - 0.5) * 0.5;
+      // Aktive Regionen: helle Gebiete, in der Mitte ein dunkler Fleck
+      float plage = 0.0, spot = 0.0;
+      for (int i = 0; i < ${SUN_SITES}; i++) {
+        vec4 st = sites[i];
+        if (st.w <= 0.0) continue;
+        float d = acos(clamp(dot(p, st.xyz), -1.0, 1.0));
+        float ragged = 0.7 + 0.6 * n3(p * 24.0 + float(i) * 3.1);
+        plage += st.w * exp(-pow(d / (0.09 * ragged), 2.0));
+        spot += st.w * (1.0 - smoothstep(0.008, 0.028 * ragged, d));
+      }
+      float b = clamp(0.42 + v * 0.62 + min(plage, 1.0) * (0.07 + 0.22 * fine), 0.0, 1.0);
+      b *= 1.0 - 0.8 * min(spot, 1.0);
+      // Im H-alpha-Licht wird die Sonne zum Rand hin heller: Man schaut schräg durch mehr leuchtendes Gas
+      float rim = pow(1.0 - mu, 5.0);
+      b = clamp(b + rim * 0.75, 0.0, 1.0);
+      vec3 col = mix(vec3(0.13, 0.018, 0.0), vec3(0.80, 0.17, 0.006), smoothstep(0.0, 0.45, b));
+      col = mix(col, vec3(1.0, 0.46, 0.04), smoothstep(0.38, 0.75, b));
+      col = mix(col, vec3(1.0, 0.80, 0.34), smoothstep(0.78, 1.0, b));
+      gl_FragColor = vec4(col, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
+// Über dem Rand: Schein und Spikulen-Saum in einem Durchgang.
+const sunCoronaMat = new THREE.ShaderMaterial({
+  uniforms: { time: { value: 0 }, camPos: { value: camera.position } },
+  side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+  vertexShader: sunSurfMat.vertexShader,
+  fragmentShader: /* glsl */`
+    uniform float time; uniform vec3 camPos;
+    varying vec3 vPos;
+    ${SUN_NOISE}
+    void main() {
+      vec3 D = normalize(vPos - camPos);
+      float b = dot(camPos, D), cc = dot(camPos, camPos);
+      float tc = max(-b, 0.0);
+      vec3 c = camPos + D * tc;
+      float r = length(c), h = max(r - 1.0, 0.0);
+      vec3 n = c / r;
+      float discSun = b * b - (cc - 1.0);
+      bool hitsSun = discSun > 0.0 && -b > 0.0;
+      vec3 col = vec3(0.0);
+      if (!hitsSun) {
+        // Spikulen: ein Saum aus feinen Spitzen, die auf und ab gehen
+        float hs = 0.003 + 0.020 * pow(n3(n * 520.0 + vec3(0.0, time * 0.08, 0.0)), 1.6) * (0.35 + 1.1 * n3(n * 70.0 + time * 0.02));
+        float spic = clamp(1.0 - h / hs, 0.0, 1.0);
+        // Schein und Korona-Strahlen
+        float s1 = n3(n * 3.2 + vec3(time * 0.010, -time * 0.006, time * 0.004));
+        float s2 = n3(n * 9.0 + vec3(-time * 0.016, time * 0.011, 0.0));
+        float glow = exp(-h * 220.0) * 0.8 + exp(-h * 16.0) * 0.07 + exp(-h * 2.6) * (0.008 + 0.06 * s1 * s1 * (0.55 + 0.9 * s2));
+        float edge = clamp(1.0 - h / ${(SUN_CORONA - 1).toFixed(2)}, 0.0, 1.0);
+        col += mix(vec3(1.0, 0.20, 0.015), vec3(1.0, 0.60, 0.13), exp(-h * 40.0)) * glow * edge * edge;
+        col += vec3(1.0, 0.70, 0.22) * pow(spic, 1.5) * 1.0;
+      }
+      gl_FragColor = vec4(col, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
+// Sonnenstürme: Gas, das den Magnetfeldlinien folgt. Jede Feldlinie ist ein dünnes, leuchtendes Band, das sich
+// zum Betrachter dreht: Bögen mit zwei Fußpunkten (einzeln, in Reihen und als große Schleifen) und Fächer aus
+// Strahlen über einem Punkt. Die Form rechnet der Vertex-Shader, damit die Bögen wachsen, schwanken und vergehen.
+const SUN_SEG = 44;
+const sunLoopMat = new THREE.ShaderMaterial({
+  uniforms: { time: { value: 0 }, camPos: { value: camera.position }, px: { value: 0.001 } },
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  vertexShader: /* glsl */`
+    attribute vec3 footA, footB, footC, footD;
+    attribute vec4 prm;   // Höhe, Zufallswert, Art (0 Bogen, 1 Strahl, 2 Gewölbe zwischen zwei Bögen, 3 Schein um einen Bogen, 4 Schein um einen Strahl, 5 Vorhang vom äußeren Bogen nach innen), Stärke
+    attribute vec4 shp;   // Neigung, Bauch, Dauer, Breite
+    attribute vec3 edg;   // nur Fläche: Höhe, Neigung und Bauch des zweiten Bogens (von footC nach footD)
+    attribute vec4 ts;    // Lage entlang des Fadens 0…1, Seite −1/+1; Fläche: von wo bis wo der Streifen quer reicht (−1…+1)
+    uniform float time, px; uniform vec3 camPos;
+    varying vec2 vTs; varying vec3 vPrm; varying float vLife, vThin, vNear;
+    float uu;
+    vec3 arch(float t, vec3 fa, vec3 fb, float H, float lean, float wide) {
+      float th = 3.14159265 * t, sn = sin(th);
+      float s = 0.5 - 0.5 * cos(th) * (1.0 + wide * sn);
+      // Kein glatter Kreisbogen: Jeder Faden ist für sich leicht verbeult und verdreht
+      float wob = 0.07 * sin(t * 7.0 + prm.y * 31.0) + 0.04 * sin(t * 17.0 + prm.y * 77.0 + time * 0.3);
+      return normalize(mix(fa, fb, s)) * (1.0 + H * sn * (1.0 + 0.5 * wob)) + normalize(cross(fa, fb)) * ((lean + wob * 1.6) * H * sn);
+    }
+    float grow, sway;
+    vec3 curve(float t) {
+      float H = prm.x * grow, lean = shp.x + sway;
+      if (prm.z > 0.5 && prm.z < 1.5 || prm.z > 3.5 && prm.z < 4.5) return footA + footB * (H * t) + normalize(cross(footA, footB) + 1e-5) * (lean * H * t * t);
+      vec3 p = arch(t, footA, footB, H, lean, shp.y);
+      if (prm.z > 1.5 && prm.z < 2.5 || prm.z > 4.5) p = mix(p, arch(t, footC, footD, edg.x * grow, edg.y + sway, edg.z), uu * 0.5 + 0.5);
+      return p;
+    }
+    void main() {
+      float lf = fract(time / shp.z + floor(prm.y * 8.0) / 8.0 + fract(prm.y * 8.0) * 0.012);
+      grow = (0.35 + 0.65 * smoothstep(0.0, 0.3, lf)) * (1.0 + 0.3 * smoothstep(0.7, 1.0, lf));
+      sway = 0.10 * sin(time * 0.21 + floor(prm.y * 8.0) * 5.0) + 0.04 * sin(time * 0.53 + prm.y * 91.0);
+      uu = mix(ts.z, ts.w, ts.y * 0.5 + 0.5);
+      vec3 P = curve(ts.x);
+      vTs = vec2(ts.x, uu); vPrm = prm.yzw;
+      vLife = smoothstep(0.0, 0.08, lf) * (1.0 - smoothstep(0.82, 1.0, lf));
+      vThin = smoothstep(0.12, 0.6, length(camPos - P)); vNear = 1.0;   // Flächen dicht vor der Kamera ausblenden
+      if (prm.z < 1.5 || prm.z > 2.5 && prm.z < 4.5) {
+        vec3 T = normalize(curve(ts.x + 0.012) - curve(ts.x - 0.012));
+        vec3 toCam = camPos - P;
+        float dist = length(toCam);
+        vec3 sd = normalize(cross(T, toCam));
+        float minW = px * dist * 0.7;
+        if (prm.z < 1.5) {
+          // Faden: nie dünner als knapp ein Bildpunkt, sonst flimmert er; dafür dann schwächer.
+          // Und nie breiter als ein paar Bildpunkte: Fäden dicht vor der Kamera würden sonst zu Balken
+          float w = min(max(shp.w, minW), minW * 4.0);
+          vThin = clamp(pow(shp.w / minW, 1.9), 0.03, 1.0) * (1.0 - smoothstep(2.0, 6.0, shp.w / minW));
+          vNear = clamp(shp.w / minW, 0.0, 1.0); vNear *= vNear;   // aus der Ferne keine gleißenden Fußpunkte, sonst wird die Region ein Klecks
+          P += sd * (w * 4.0 * ts.y);
+        } else {
+          // Schein: breites, weiches Band; nach oben hin breiter
+          float up = prm.z > 3.5 ? ts.x : sin(3.14159265 * ts.x);
+          P += sd * (shp.w * (0.45 + 0.9 * up) * ts.y);
+          vThin = 1.0 - smoothstep(0.25, 0.6, shp.w / dist);   // dicht vor der Kamera kein Nebel über dem ganzen Bild
+        }
+      }
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(P, 1.0);
+    }`,
+  fragmentShader: /* glsl */`
+    uniform float time;
+    varying vec2 vTs; varying vec3 vPrm; varying float vLife, vThin, vNear;
+    float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
+    float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
+    void main() {
+      float t = vTs.x, u = vTs.y, seed = vPrm.x, type = vPrm.y;
+      float foot = exp(-t / 0.06) + exp(-(1.0 - t) / 0.06);
+      float dir = seed > 0.5 ? 1.0 : -1.0;
+      vec3 col; float b, a;
+      if (type < 1.5) {
+        float core = exp(-u * u * 16.0);
+        float halo = exp(-u * u * 2.2) * (1.0 - u * u) * 0.30;
+        if (type < 0.5) {
+          // Bogen: helle Fußpunkte, entlang des Fadens wandern hellere Stücke (Gas, das zurückfällt)
+          float flow = 0.45 + 0.9 * n1(t * 7.0 + dir * time * 0.11 + seed * 53.0) * n1(t * 19.0 + dir * time * 0.23 + seed * 17.0) * 2.0;
+          b = (0.40 + 1.8 * foot * vNear) * flow;
+        } else {
+          // Strahl: am Ursprung gleißend, nach außen verlöschend, mit auswärts laufendem Flackern
+          float flow = 0.6 + 0.8 * n1(t * 5.0 - time * 0.3 + seed * 71.0);
+          b = (pow(1.0 - t, 1.6) * 1.1 + 2.5 * vNear * exp(-t / 0.05)) * flow * smoothstep(0.0, 0.01, t);
+        }
+        b *= vPrm.z * vLife * vThin;
+        col = mix(vec3(1.0, 0.36, 0.03), vec3(1.0, 0.88, 0.55), clamp(core * b * 0.7, 0.0, 1.0));
+        a = (core + halo) * b;
+      } else if (type < 2.5 || type > 4.5) {
+        // Fläche zwischen zwei Bögen: durchscheinendes Gas in Streifen, die den Feldlinien folgen; zu den Fußpunkten hin dichter
+        float lane = n1(u * 9.0 + seed * 40.0 + 0.5 * sin(t * 6.0 + seed * 9.0)), fine = n1(u * 31.0 + seed * 90.0 + 0.3 * sin(t * 11.0));
+        float streak = 0.10 + 1.2 * lane * lane + 1.0 * pow(fine, 3.0);
+        float drift = 0.55 + 0.9 * n1(t * 4.0 + dir * time * 0.09 + u * 2.0 + seed * 21.0);
+        float holes = 0.35 + 0.65 * n1(t * 3.0 + u * 1.7 + seed * 13.0 + time * 0.02) * (0.5 + n1(u * 4.0 - t * 2.0 + seed * 5.0));
+        if (type < 2.5) {
+          // Gewölbe: an beiden Rändern weich auslaufend, zum Scheitel hin dünner
+          b = (0.10 + 0.45 * min(foot, 1.2)) * (1.0 - u * u) * (1.0 - u * u) * (1.0 - 0.6 * pow(sin(3.14159265 * t), 1.5));
+        } else {
+          // Vorhang in der Ebene der Schleife: am äußeren Bogen (u = −1) am hellsten, nach innen verlöschend
+          float w = u * 0.5 + 0.5;
+          b = (0.20 + 0.34 * min(foot, 1.2)) * (exp(-w * 2.6) + 0.4 * exp(-w * 12.0)) * (1.0 - smoothstep(0.55, 1.0, w)) * smoothstep(0.0, 0.16, w);
+        }
+        b *= vPrm.z * vLife * vThin * streak * drift * holes;
+        col = mix(vec3(1.0, 0.30, 0.02), vec3(1.0, 0.70, 0.22), clamp(b * 1.2, 0.0, 1.0));
+        a = b;
+      } else {
+        // Schein: weicher Nebel um Bögen und Fächer
+        float g = exp(-u * u * 3.2) * (1.0 - u * u);
+        float along = type > 3.5 ? pow(1.0 - t, 1.3) * smoothstep(0.0, 0.03, t) * (1.0 + 2.0 * exp(-t / 0.08)) : 0.45 + min(foot, 1.0);
+        b = vPrm.z * vLife * vThin * g * along * (0.7 + 0.5 * n1(t * 5.0 + dir * time * 0.1 + seed * 30.0));
+        col = vec3(1.0, 0.32, 0.03);
+        a = b;
+      }
+      gl_FragColor = vec4(col * a, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
+// Gleißende Fußpunkte, wo die Bögen in der Oberfläche stecken
+const sunFootMat = new THREE.ShaderMaterial({
+  uniforms: { time: { value: 0 }, px: { value: 0.001 } },
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: /* glsl */`
+    attribute vec3 prm;   // Größe, Zufallswert, Stärke
+    uniform float time, px;
+    varying float vB;
+    void main() {
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vB = prm.z * (0.7 + 0.3 * sin(time * (0.6 + prm.y) + prm.y * 60.0));
+      float sz = prm.x / (px * -mv.z);
+      gl_PointSize = clamp(sz, 2.0, 160.0);
+      vB *= min(1.0, sz * sz / 4.0) * clamp(sz / 10.0, 0.25, 1.0);   // kleiner als zwei Bildpunkte: entsprechend schwächer statt ein heller Klotz
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: /* glsl */`
+    varying float vB;
+    void main() {
+      float d = length(gl_PointCoord - 0.5) * 2.0;
+      float g = exp(-d * d * 22.0) * 1.3 + exp(-d * d * 4.0) * 0.22 * (1.0 - d);
+      if (d > 1.0) discard;
+      gl_FragColor = vec4(mix(vec3(1.0, 0.45, 0.06), vec3(1.0, 0.93, 0.7), clamp(g, 0.0, 1.0)) * g * vB, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
+const sunSphere = new THREE.Mesh(new THREE.SphereGeometry(1, 160, 80), sunSurfMat);
+const sunCorona = new THREE.Mesh(new THREE.SphereGeometry(SUN_CORONA, 96, 48), sunCoronaMat);
+const sunLoops = new THREE.Mesh(new THREE.BufferGeometry(), sunLoopMat);
+const sunFeet = new THREE.Points(new THREE.BufferGeometry(), sunFootMat);
+sunLoops.frustumCulled = sunFeet.frustumCulled = false;
+sunSphere.renderOrder = 5;   // nach den Sternen zeichnen, sonst liegen sie als dunkle Punkte auf der Scheibe
+sunCorona.renderOrder = 6;
+sunFeet.renderOrder = 7;
+sunLoops.renderOrder = 8;
+const sunMesh = new THREE.Group();
+sunMesh.add(sunFlat, sunSphere, sunCorona, sunFeet, sunLoops);
+const sun3dParts = [sunSphere, sunCorona, sunFeet, sunLoops];
+sun3dParts.forEach((m) => { m.visible = false; });
 sunMesh.visible = false;
-sunMesh.renderOrder = 5;   // nach den Sternen zeichnen, sonst liegen sie als dunkle Punkte auf der Scheibe
 scene.add(sunMesh);
-let sdoState = 'none';   // none | loading | ok | failed
-let sdoKind = '';        // 'aia' (304 Å, mit Protuberanzen) oder 'hmi' (sichtbares Licht, mit Sonnenflecken)
-const SDO_OK = location.protocol === 'earth:' || P.get('sdo') === '1';   // sdo=1: nur zum Testen
-function sdoImage(file, onload, onerror) {
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.onload = () => onload(img); img.onerror = onerror;
-  img.src = `remote/sdo/${file}?t=${Math.floor(Date.now() / 3.6e6)}`;
+
+// Aktive Regionen → helle Gebiete auf der Oberfläche und Bögen, Schleifen und Fächer darüber.
+// sites: [{ dir: Vector3, strength: 0…1, limb: bool }]. Die Kugel ist so gedreht, dass die Erde über 0°/0° steht.
+function buildSunActivity(sites) {
+  let seed = 20261212;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const all = sites.slice(0, SUN_SITES - 3);
+  // Auffüllen, wo das SDO nichts sieht (Rückseite) oder keine Aufnahme da ist: Aktivitätsgürtel bei 8° bis 32° Breite
+  const real = all.length > 0;
+  for (let i = 0; all.length < SUN_SITES && i < 300; i++) {
+    const lat = (8 + rnd() * 24) * (rnd() < 0.5 ? -1 : 1), lon = real ? 100 + rnd() * 160 : rnd() * 360;
+    const dir = latLonToVec(lat, lon);
+    if (all.every((s) => s.dir.angleTo(dir) > 0.4)) all.push({ dir, strength: 0.45 + rnd() * 0.55, limb: false });
+  }
+  const A = [], B = [], C = [], D = [], PRM = [], SHP = [], EDG = [], TS = [], IDX = [], FP = [], FPRM = [];
+  let nv = 0;
+  // Ein Faden: (SUN_SEG+1) Punktpaare; type 0 = Bogen von a nach b, 1 = Strahl ab a in Richtung b
+  // type 2 = Fläche zwischen dem Bogen a→b und dem Bogen o.c→o.d, 3/4 = weicher Schein um Bogen/Strahl.
+  // group (0…7) hält zusammengehörige Fäden im Takt: Sie wachsen und vergehen gemeinsam.
+  const thread = (a, b, height, type, strength, lean, wide, period, width, group = -1, o = null, sd0 = -1, u0 = -1, u1 = 1) => {
+    const sd = sd0 >= 0 ? sd0 : group < 0 ? rnd() : (group + 0.05 + 0.9 * rnd()) / 8;
+    if ((type === 2 || type === 5) && sd0 < 0) {   // quer unterteilt, sonst knicken die Streifen an jeder Dreieckskante
+      for (let c = 0; c < 6; c++) thread(a, b, height, type, strength, lean, wide, period, width, group, o, sd, -1 + c / 3, -1 + (c + 1) / 3);
+      return;
+    }
+    for (let k = 0; k <= SUN_SEG; k++) for (const side of [-1, 1]) {
+      A.push(a.x, a.y, a.z); B.push(b.x, b.y, b.z);
+      const c = o ? o.c : a, d = o ? o.d : b; C.push(c.x, c.y, c.z); D.push(d.x, d.y, d.z); EDG.push(o ? o.h : 0, o ? o.lean : 0, o ? o.wide : 0);
+      PRM.push(height, sd, type, strength); SHP.push(lean, wide, period, width); TS.push(k / SUN_SEG, side, u0, u1);
+    }
+    for (let k = 0; k < SUN_SEG; k++) { const o = nv + k * 2; IDX.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+    nv += (SUN_SEG + 1) * 2;
+  };
+  const foot = (p, size, strength) => { FP.push(p.x * 1.002, p.y * 1.002, p.z * 1.002); FPRM.push(size, rnd(), strength); };
+  const v = new THREE.Vector3();
+  for (let i = 0; i < SUN_SITES; i++) {
+    const s = all[i];
+    if (!s) { sunSites[i].set(0, 0, 0, 0); continue; }
+    sunSites[i].set(s.dir.x, s.dir.y, s.dir.z, 0.5 + 0.5 * s.strength);
+    const S = s.dir, k = 0.6 + 0.7 * s.strength;
+    const ang = rnd() * Math.PI;
+    const e1 = new THREE.Vector3().crossVectors(S, Math.abs(S.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).normalize();
+    const e2 = new THREE.Vector3().crossVectors(S, e1);
+    const X = e1.clone().multiplyScalar(Math.cos(ang)).addScaledVector(e2, Math.sin(ang));   // entlang der Bogenreihe
+    const Y = new THREE.Vector3().crossVectors(S, X);                                        // von Fußpunkt zu Fußpunkt
+    const at = (x, y) => v.clone().copy(S).addScaledVector(X, x).addScaledVector(Y, y).normalize();
+    // 1. Bogenreihe: mehrere Bögen nebeneinander, jeder aus ein paar eng liegenden Fäden
+    const arches = 3 + Math.floor(rnd() * 3), gap = 0.020 + rnd() * 0.014, span0 = (0.040 + rnd() * 0.035) * k;
+    const rowLean = (rnd() - 0.5) * 0.7, period = 150 + rnd() * 150;
+    const rowGroup = Math.floor(rnd() * 8), rowStr = 0.35 + 0.35 * s.strength;
+    let prev = null;
+    for (let a = 0; a < arches; a++) {
+      const x = (a - (arches - 1) / 2) * gap, span = span0 * (0.75 + rnd() * 0.5), hgt = span * (0.75 + rnd() * 0.6);
+      for (let j = 0; j < 7; j++) {
+        const jx = (rnd() - 0.5) * 0.010, f = 1 - rnd() * 0.45;
+        thread(at(x + jx, -span / 2 * f + (rnd() - 0.5) * 0.004), at(x + jx + (rnd() - 0.5) * 0.012, span / 2 * f + (rnd() - 0.5) * 0.004), hgt * f * (0.85 + rnd() * 0.3), 0,
+          rowStr * (0.5 + rnd() * 0.6), rowLean + (rnd() - 0.5) * 0.35, 0.05 + rnd() * 0.35, period, 0.0005 + rnd() * 0.0004, rowGroup);
+      }
+      const cur = { a: at(x, -span / 2), b: at(x, span / 2), h: hgt, lean: rowLean, wide: 0.2 };
+      thread(cur.a, cur.b, hgt, 5, rowStr * 0.7, rowLean, 0.2, period, 0, rowGroup, { c: cur.a, d: cur.b, h: hgt * 0.35, lean: rowLean, wide: 0.1 });
+      if (prev) thread(prev.a, prev.b, prev.h, 2, rowStr * 0.55, prev.lean, prev.wide, period, 0, rowGroup, { c: cur.a, d: cur.b, h: cur.h, lean: cur.lean, wide: cur.wide });   // Gewölbe von Bogen zu Bogen
+      prev = cur;
+      foot(at(x, -span / 2 * 0.8), 0.012 * k, 0.55); foot(at(x, span / 2 * 0.8), 0.012 * k, 0.55);
+    }
+    // 2. Große Schleife mit Bauch über starken Regionen und am Rand: wenige, weit ausladende Fäden
+    if (s.limb || s.strength > 0.55) {
+      const ox = (rnd() - 0.5) * 0.06, span = (0.07 + rnd() * 0.08) * k, hgt = (0.14 + rnd() * 0.2) * k, lean = (rnd() - 0.5) * 0.9;
+      const ph = 200 + rnd() * 160, wide = 0.45 + rnd() * 0.6;
+      const grp = Math.floor(rnd() * 8), str = 0.35 + 0.3 * s.strength, fan = 0.35 + rnd() * 0.3;
+      const fa = at(ox, -span / 2 - 0.05), fb = at(ox, span / 2 - 0.05);
+      // Die Fäden laufen an den Fußpunkten zusammen und fächern sich nach oben auf (verschiedene Neigung und Höhe)
+      for (let j = 0; j < 14; j++) {
+        const q = rnd() * 2 - 1, f = 1 - rnd() * 0.4;
+        thread(at(ox + (rnd() - 0.5) * 0.008, -span / 2 - 0.05 + (rnd() - 0.5) * 0.008), at(ox + (rnd() - 0.5) * 0.008, span / 2 - 0.05 + (rnd() - 0.5) * 0.008), hgt * f, 0,
+          str * (0.5 + rnd() * 0.6), lean + q * fan, wide * (0.7 + rnd() * 0.6), ph, 0.0006 + rnd() * 0.0005, grp);
+      }
+      // Vorhänge aus Gas in der Ebene der Schleife, in verschiedener Neigung gestaffelt: Das gibt der Schleife Fläche und Tiefe
+      for (const q of [-0.8, -0.3, 0.25, 0.75]) {
+        const h = hgt * (0.82 + rnd() * 0.2), l = lean + q * fan, w = wide * (0.8 + rnd() * 0.4);
+        thread(fa, fb, h, 5, str * (0.6 + rnd() * 0.5), l, w, ph, 0, grp, { c: fa, d: fb, h: h * (0.25 + rnd() * 0.2), lean: l + (rnd() - 0.5) * 0.15, wide: w * 0.5 });
+      }
+      foot(at(ox, -span / 2 * 0.8 - 0.05), 0.018 * k, 0.7); foot(at(ox, span / 2 * 0.8 - 0.05), 0.018 * k, 0.7);
+    }
+    // 3. Fächer: Strahlen, die von einem gleißenden Punkt auseinanderlaufen
+    if (rnd() < 0.7) {
+      const o = at((rnd() - 0.5) * 0.10, (rnd() < 0.5 ? -1 : 1) * (0.06 + rnd() * 0.05) * k);
+      const tiltA = rnd() * Math.PI * 2, tilt = rnd() * 0.5, len = (0.05 + rnd() * 0.07) * k, spread = 0.25 + rnd() * 0.5, ph = 90 + rnd() * 120;
+      const axis = o.clone().addScaledVector(X, Math.cos(tiltA) * tilt).addScaledVector(Y, Math.sin(tiltA) * tilt).normalize();
+      for (let j = 0; j < 26; j++) {
+        const a2 = rnd() * Math.PI * 2, r2 = Math.sqrt(rnd()) * spread;
+        const d = axis.clone().addScaledVector(X, Math.cos(a2) * r2).addScaledVector(Y, Math.sin(a2) * r2).normalize();
+        thread(o, d, len * (0.45 + rnd() * 0.75), 1, 0.45 + 0.4 * s.strength, (rnd() - 0.5) * 0.5, 0, ph * (0.7 + rnd() * 0.6), 0.0006);
+      }
+      foot(o, 0.03 * k, 1.1);
+    }
+    // 4. Einzelne dünne Bögen, die weit ausgreifen
+    for (let j = 0, n = 1 + Math.floor(rnd() * 3); j < n; j++) {
+      const a2 = rnd() * Math.PI * 2, r2 = 0.03 + rnd() * 0.05, span = (0.06 + rnd() * 0.12) * k;
+      const p0 = at(Math.cos(a2) * r2, Math.sin(a2) * r2), p1 = at(Math.cos(a2) * (r2 + span), Math.sin(a2) * (r2 + span));
+      thread(p0, p1, span * (0.5 + rnd() * 0.9), 0, 0.4 + 0.3 * s.strength, (rnd() - 0.5) * 1.0, rnd() * 0.5, 160 + rnd() * 200, 0.0007);
+    }
+  }
+  const set = (geo, name, arr, n) => geo.setAttribute(name, new THREE.Float32BufferAttribute(arr, n));
+  const g = new THREE.BufferGeometry();
+  // "position" braucht three.js nur der Form halber; die echte Lage rechnet der Shader
+  set(g, 'position', A, 3); set(g, 'footA', A, 3); set(g, 'footB', B, 3); set(g, 'footC', C, 3); set(g, 'footD', D, 3); set(g, 'edg', EDG, 3); set(g, 'prm', PRM, 4); set(g, 'shp', SHP, 4); set(g, 'ts', TS, 4);
+  g.setIndex(IDX);
+  sunLoops.geometry.dispose(); sunLoops.geometry = g;
+  const f = new THREE.BufferGeometry();
+  set(f, 'position', FP, 3); set(f, 'prm', FPRM, 3);
+  sunFeet.geometry.dispose(); sunFeet.geometry = f;
 }
+buildSunActivity([]);
+
+let sdoState = 'none';   // none | loading | ok | failed
+const SDO_OK = location.protocol === 'earth:' || P.get('sdo') === '1';   // sdo=1: nur zum Testen
 // Anteil des Sonnenradius an der Bildbreite: Die AIA-Bilder haben einen festen Maßstab (0,6 Bogensekunden je
 // Bildpunkt bei 4096 Punkten), die Sonne ist also je nach Abstand der Erde etwas größer oder kleiner.
 function aiaRadiusAt(date) {
@@ -1776,37 +2151,89 @@ function aiaRadiusAt(date) {
   const au = 1.00014 - 0.01671 * Math.cos(g) - 0.00014 * Math.cos(2 * g);
   return 959.63 / au / (4096 * 0.6);
 }
-function loadSdo() {
-  if (sdoState !== 'none' || !SDO_OK) return;
-  sdoState = 'loading';
-  const failed = () => { sdoState = 'failed'; setTimeout(() => { sdoState = 'none'; }, 30 * 60 * 1000); };
-  const tex = (img) => { const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t; };
-  const hmi = () => sdoImage('latest_1024_HMIIC.jpg', (img) => {
-    // Sonnenscheibe im Bild finden (Rand, wo die Helligkeit einbricht)
-    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
-    const g = c.getContext('2d'); g.drawImage(img, 0, 0);
-    const row = g.getImageData(0, img.height >> 1, img.width, 1).data;
-    let l = 0, rr = img.width - 1;
-    while (l < img.width / 2 && row[l * 4] + row[l * 4 + 1] < 60) l++;
-    while (rr > img.width / 2 && row[rr * 4] + row[rr * 4 + 1] < 60) rr--;
-    const old = sunMat.uniforms.sdo.value;
-    sunMat.uniforms.sdo.value = tex(img); if (old !== emptyTex) old.dispose();
-    sunMat.uniforms.sdoCenter.value.set((l + rr) / 2 / img.width, 0.5);
-    sunMat.uniforms.sdoRadius.value = (rr - l) / 2 / img.width;
-    sunMat.uniforms.hasSdo.value = rr - l > img.width * 0.4 ? 1 : 0;
-    sunMat.uniforms.hasAia.value = 0;
-    sdoKind = 'hmi'; sdoState = 'ok'; requestRender();
-  }, failed);
-  sdoImage('latest_2048_0304.jpg', (img) => {
-    if (img.width !== img.height || img.width < 1024) return hmi();   // nicht das erwartete Bild
-    const old = sunMat.uniforms.aia.value;
-    sunMat.uniforms.aia.value = tex(img); if (old !== emptyTex) old.dispose();
-    sunMat.uniforms.aiaRadius.value = aiaRadiusAt(Date.now());
-    sunMat.uniforms.hasAia.value = 1;
-    sdoKind = 'aia'; sdoState = 'ok'; requestRender();
-  }, hmi);
+// Helle Gebiete auf der Scheibe und Protuberanzen über dem Rand in der Aufnahme finden
+function sunSitesFromImage(img) {
+  const N = 256, c = document.createElement('canvas'); c.width = c.height = N;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, N, N);
+  const d = g.getImageData(0, 0, N, N).data, R = aiaRadiusAt(Date.now()) * N;
+  const lum = (x, y) => { const i = (y * N + x) * 4; return (d[i] + d[i + 1] + d[i + 2]) / 765; };
+  // Scheibe: Mittel und Streuung, dann die hellsten Stellen in einem groben Raster
+  let sum = 0, sq = 0, cnt = 0;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (Math.hypot(x - N / 2, y - N / 2) < R * 0.9) { const v = lum(x, y); sum += v; sq += v * v; cnt++; }
+  }
+  const mean = sum / cnt, sd = Math.sqrt(Math.max(sq / cnt - mean * mean, 1e-6));
+  const found = [];
+  for (let by = 0; by < N; by += 12) for (let bx = 0; bx < N; bx += 12) {
+    let best = 0, px = 0, py = 0, avg = 0;
+    for (let y = by; y < by + 12; y++) for (let x = bx; x < bx + 12; x++) { const v = lum(x, y); avg += v / 144; if (v > best) { best = v; px = x; py = y; } }
+    const X = (px + 0.5 - N / 2) / R, Y = -(py + 0.5 - N / 2) / R, rr = X * X + Y * Y;
+    if (rr < 0.8 && avg > mean + 1.6 * sd) found.push({ dir: new THREE.Vector3(Math.sqrt(1 - rr), Y, -X), strength: Math.min(1, (avg - mean) / (4 * sd)), limb: false });
+  }
+  // Rand: Helligkeit im Ring von 1,04 bis 1,12 Radien, je 4° ein Wert
+  const ring = [];
+  for (let a = 0; a < 360; a += 4) {
+    let s = 0, k = 0;
+    for (let da = 0; da < 4; da++) for (let r = 1.04; r <= 1.12; r += 0.02) {
+      const x = Math.round(N / 2 + Math.cos((a + da) * DEG) * r * R), y = Math.round(N / 2 - Math.sin((a + da) * DEG) * r * R);
+      s += lum(x, y); k++;
+    }
+    ring.push(s / k);
+  }
+  const rmean = ring.reduce((x, y) => x + y, 0) / ring.length;
+  ring.forEach((v, i) => {
+    const prev = ring[(i + ring.length - 1) % ring.length], next = ring[(i + 1) % ring.length];
+    if (v > rmean * 1.8 && v > 0.04 && v >= prev && v > next) {
+      const a = (i * 4 + 2) * DEG;
+      found.push({ dir: new THREE.Vector3(0.08, Math.sin(a), -Math.cos(a)).normalize(), strength: Math.min(1, v / (rmean * 4)), limb: true });
+    }
+  });
+  // Nachbarn zusammenfassen, die stärksten behalten
+  found.sort((p, q) => q.strength - p.strength);
+  const kept = [];
+  for (const f of found) if (kept.every((k) => k.dir.angleTo(f.dir) > 0.22)) kept.push(f);
+  return kept.slice(0, 12);
 }
-setInterval(() => { if (shownBody === 'sun' && sdoState === 'ok') { sdoState = 'none'; loadSdo(); } }, 60 * 60 * 1000);
+// Zwei Bilder, je nach Ansicht: sichtbares Licht (HMI) für die Scheibe, 304 Å für die Orte der aktiven Regionen
+const sdoGot = { hmi: 0, aia: 0 };   // Zeitpunkt des letzten Versuchs
+let sdoLive = false;                 // die Scheibe zeigt gerade das echte Bild
+function sdoImage(file, onload) {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => { try { onload(img); } catch (e) { /* bleibt bei der gerechneten Sonne */ } requestRender(); };
+  img.src = `remote/sdo/${file}?t=${Math.floor(Date.now() / 3.6e6)}`;
+}
+function loadSdo() {
+  if (!SDO_OK) return;
+  const now = Date.now();
+  if (cfg.sun3d && now - sdoGot.aia > 6 * 3.6e6) {   // die Regionen wandern nur langsam
+    sdoGot.aia = now;
+    sdoImage('latest_2048_0304.jpg', (img) => {
+      const sites = img.width === img.height && img.width >= 1024 ? sunSitesFromImage(img) : [];
+      if (sites.length) { buildSunActivity(sites); sdoState = 'ok'; }
+    });
+  }
+  if (!cfg.sun3d && now - sdoGot.hmi > 3.6e6) {
+    sdoGot.hmi = now;
+    sdoImage('latest_1024_HMIIC.jpg', (img) => {
+      // Sonnenscheibe im Bild finden (Rand, wo die Helligkeit einbricht)
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+      const row = g.getImageData(0, img.height >> 1, img.width, 1).data;
+      let l = 0, rr = img.width - 1;
+      while (l < img.width / 2 && row[l * 4] + row[l * 4 + 1] < 60) l++;
+      while (rr > img.width / 2 && row[rr * 4] + row[rr * 4 + 1] < 60) rr--;
+      if (rr - l <= img.width * 0.4) return;
+      const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true;
+      const old = sunMat.uniforms.sdo.value;
+      sunMat.uniforms.sdo.value = t; if (old !== emptyTex) old.dispose();
+      sunMat.uniforms.sdoCenter.value.set((l + rr) / 2 / img.width, 0.5);
+      sunMat.uniforms.sdoRadius.value = (rr - l) / 2 / img.width;
+      sunMat.uniforms.hasSdo.value = 1; sdoLive = true;
+    });
+  }
+}
+setInterval(() => { if (shownBody === 'sun') loadSdo(); }, 10 * 60 * 1000);
 
 const earthParts = [earth, clouds, atmo];
 const planetParts = [planet, halo, ring];
@@ -2262,7 +2689,7 @@ function desiredFps() {
   // Polarlicht-Vorhänge und Sturmbänder bewegen sich langsam: wenige Bilder pro Sekunde genügen
   // Polarlichter: die Vorhänge wandern langsam, 12 fps genügen; mit „Maximale Qualität“ die volle Bildrate.
   // (20 fps kosteten im Winter, wenn das Nord-Oval ständig im Blick ist, dauerhaft spürbar Grafiklast.)
-  const fxFloor = auroraInView() ? (cfg.fps >= 60 ? cfg.fps : AURORA_FPS) : stormsActive() ? 4 : 0;
+  const fxFloor = auroraInView() ? (cfg.fps >= 60 ? cfg.fps : AURORA_FPS) : sunActive() ? (cfg.fps >= 60 ? cfg.fps : 20) : stormsActive() ? 4 : 0;
   // Erdradius in Gerätepixeln; geneigte Kamera = Oberfläche näher, Bewegung schneller
   const radiusPx = Math.min(cam.zoom, 12) * innerHeight / 2 * renderer.getPixelRatio() * (1 + 2 * Math.sin(cam.pitch * DEG));
   const degPerSec = cfg.motion === 'orbit' ? Math.abs(cfg.speed)
@@ -2322,7 +2749,13 @@ function frame() {
   // Kein Polarlicht im Bildausschnitt: Mustertextur und beide Durchgänge sparen
   const abox = earthAurora.visible ? (AURORA_BOX ? auroraScreenBox() : AURORA_FULL) : null;
   if (abox) updateAuroraMap(sec, abox.hemis);
-  if (sunMesh.visible) { sunMesh.quaternion.copy(camera.quaternion); sunMat.uniforms.time.value = sec; }
+  if (sunMesh.visible) {
+    const s3 = !!cfg.sun3d;
+    if (sunSphere.visible !== s3) { sun3dParts.forEach((m) => { m.visible = s3; }); sunFlat.visible = !s3; loadSdo(); }
+    sunFlat.quaternion.copy(camera.quaternion);
+    sunMat.uniforms.time.value = sunSurfMat.uniforms.time.value = sunCoronaMat.uniforms.time.value = sunLoopMat.uniforms.time.value = sunFootMat.uniforms.time.value = sec;
+    sunLoopMat.uniforms.px.value = sunFootMat.uniforms.px.value = 2 * Math.tan(camera.fov * DEG / 2) / renderer.domElement.height;
+  }
   planetMat.uniforms.flowTime.value = sec / 24;  // eine Strömungsphase dauert 24 s
   // Statische Wolken driften leicht, Live-Wolken bleiben geografisch korrekt
   cloudMat.uniforms.drift.value = liveCloudsActive() ? 0 : sec * 0.0002;
@@ -2332,7 +2765,7 @@ function frame() {
     const zh = lang.startsWith('zh');
     const de = !zh && lang.startsWith('de');
     const body = shownBody === 'earth' ? '' : BODIES[shownBody].name[de ? 'de' : 'en'] +
-      (shownBody === 'sun' && sdoState === 'ok' ? (sdoKind === 'aia' ? (de ? ' (Live-Bild: NASA SDO, 304 Å)' : ' (live image: NASA SDO, 304 Å)') : (de ? ' (Live-Bild: NASA SDO)' : ' (live image: NASA SDO)')) : '') + '  ·  ';
+      (shownBody !== 'sun' ? '' : cfg.sun3d ? (sdoState === 'ok' ? (de ? ' (aktive Regionen der Erdseite: NASA SDO)' : ' (active regions on the Earth side: NASA SDO)') : '') : sdoLive ? (de ? ' (Live-Bild: NASA SDO)' : ' (live image: NASA SDO)') : '') + '  ·  ';
     const dist = st.earthDistance
       ? `  ·  ${st.earthDistance < 0.02 ? Math.round(st.earthDistance * 149597871).toLocaleString(de ? 'de-DE' : 'en-GB') + ' km'
                                         : st.earthDistance.toFixed(2).replace('.', de ? ',' : '.') + (de ? ' AE' : ' AU')}${de ? ' von der Erde' : ' from Earth'}`

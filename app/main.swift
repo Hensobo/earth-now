@@ -380,6 +380,8 @@ struct EarthConfig: Codable, Equatable {
     var aurora3d: Bool = false
     /// Earth's clouds with height, lit and shaded sides (uses more GPU) instead of a flat layer (default)
     var clouds3d: Bool = false
+    /// The Sun as a sphere with a flowing surface and prominences (uses more GPU) instead of the disc with the live image
+    var sun3d: Bool = false
     var detail: TextureDetail = .standard
     /// International Space Station: marker and its orbit
     var iss: Bool = true
@@ -398,7 +400,7 @@ struct EarthConfig: Codable, Equatable {
         lat = v(.lat, d.lat); lon = v(.lon, d.lon); place = v(.place, d.place); zoom = v(.zoom, d.zoom)
         pitch = v(.pitch, d.pitch); heading = v(.heading, d.heading); tilt = v(.tilt, d.tilt); fov = v(.fov, d.fov)
         x = v(.x, d.x); y = v(.y, d.y); fps = v(.fps, d.fps); hud = v(.hud, d.hud); clouds = v(.clouds, d.clouds)
-        fx = v(.fx, d.fx); aurora3d = v(.aurora3d, d.aurora3d); clouds3d = v(.clouds3d, d.clouds3d); detail = v(.detail, d.detail); iss = v(.iss, d.iss); issPath = v(.issPath, d.issPath); skyLabels = v(.skyLabels, d.skyLabels)
+        fx = v(.fx, d.fx); aurora3d = v(.aurora3d, d.aurora3d); clouds3d = v(.clouds3d, d.clouds3d); sun3d = v(.sun3d, d.sun3d); detail = v(.detail, d.detail); iss = v(.iss, d.iss); issPath = v(.issPath, d.issPath); skyLabels = v(.skyLabels, d.skyLabels)
     }
 
     var json: String {
@@ -1084,6 +1086,10 @@ struct SettingsView: View {
                 if store.config.fx {
                     Toggle(isOn: $store.config.aurora3d) { row(L("3D auroras (uses more graphics power)"), "wand.and.stars", .green) }
                 }
+            }
+            if store.config.currentBody == .sun {
+                Toggle(isOn: $store.config.sun3d) { row(L("3D Sun with solar storms (uses more graphics power)"), "sun.max.fill", .orange) }
+                    .help(L("Shows the Sun as it looks in hydrogen light, with a flowing surface and prominences. The motion is modelled; where the active regions sit on the side facing Earth comes from NASA's current image."))
             }
             Toggle(isOn: Binding(get: { store.config.fps == 60 }, set: { store.config.fps = $0 ? 60 : 30 })) {
                 row(L("Maximum quality (60 fps, full resolution – uses more battery)"), "bolt.fill", .yellow)
