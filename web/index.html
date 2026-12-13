@@ -1891,7 +1891,11 @@ const sunCoronaMat = new THREE.ShaderMaterial({
         // Schein und Korona-Strahlen
         float s1 = n3(n * 3.2 + vec3(time * 0.010, -time * 0.006, time * 0.004));
         float s2 = n3(n * 9.0 + vec3(-time * 0.016, time * 0.011, 0.0));
-        float glow = exp(-h * 220.0) * 0.8 + exp(-h * 16.0) * 0.07 + exp(-h * 2.6) * (0.008 + 0.06 * s1 * s1 * (0.55 + 0.9 * s2));
+        // Korona: breite Fahnen und feine Strahlen, die vom Rand nach außen ziehen und sich langsam verschieben
+        float fan = pow(n3(n * 2.1 + vec3(time * 0.004, 0.0, -time * 0.003)), 2.5);
+        float rays = n3(n * 14.0 + vec3(0.0, time * 0.006, 0.0)) * n3(n * 37.0 - vec3(time * 0.009, 0.0, 0.0));
+        float glow = exp(-h * 220.0) * 0.8 + exp(-h * 16.0) * 0.09 + exp(-h * 2.6) * (0.008 + 0.06 * s1 * s1 * (0.55 + 0.9 * s2))
+                   + (exp(-h * 1.5) * fan * (0.05 + 0.30 * rays) + exp(-h * 5.0) * rays * 0.10) * smoothstep(1.5, 2.8, length(camPos));   // nur aus der Ferne: von innen gesehen wären es Flecken am Himmel
         float edge = clamp(1.0 - h / ${(SUN_CORONA - 1).toFixed(2)}, 0.0, 1.0);
         col += mix(vec3(1.0, 0.20, 0.015), vec3(1.0, 0.60, 0.13), exp(-h * 40.0)) * glow * edge * edge;
         col += mix(vec3(0.85, 0.16, 0.012), vec3(1.0, 0.42, 0.06), spic) * pow(spic, 1.3) * 0.5;
@@ -1950,7 +1954,7 @@ const sunLoopMat = new THREE.ShaderMaterial({
       vec3 P = curve(ts.x);
       vTs = vec2(ts.x, uu); vPrm = prm.yzw;
       vLife = smoothstep(0.0, 0.07, lf) * (1.0 - smoothstep(0.80, 1.0, lf)) * step(0.16, hD);
-      vThin = smoothstep(0.12, 0.6, length(camPos - P)); vNear = 1.0;   // Flächen dicht vor der Kamera ausblenden
+      vThin = 1.0; vNear = 1.0;   // Flächen blendet der Fragment-Shader dicht vor der Kamera aus (je Bildpunkt, nicht je Eckpunkt)
       if (prm.z < 1.5 || prm.z > 2.5 && prm.z < 4.5) {
         vec3 T = normalize(curve(ts.x + 0.012) - curve(ts.x - 0.012));
         vec3 toCam = camPos - P;
@@ -1980,6 +1984,10 @@ const sunLoopMat = new THREE.ShaderMaterial({
     float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
     void main() {
       float t = vTs.x, u = vTs.y, seed = vPrm.x, type = vPrm.y;
+      // Abstand vor der Kamera je Bildpunkt: Eine große Fläche kann dicht an der Kamera vorbeilaufen, obwohl alle
+      // ihre Eckpunkte weit weg sind. Ohne das hier würde sie an der vorderen Schnittebene hart abgehackt.
+      float zc = 1.0 / gl_FragCoord.w;
+      float nearFade = type < 1.5 ? smoothstep(0.10, 0.17, zc) : smoothstep(0.12, 0.6, zc);
       float foot = exp(-t / 0.06) + exp(-(1.0 - t) / 0.06);
       float dir = seed > 0.5 ? 1.0 : -1.0;
       vec3 col; float b, a;
@@ -1991,7 +1999,7 @@ const sunLoopMat = new THREE.ShaderMaterial({
           float flow = 0.45 + 0.9 * n1(t * 7.0 + dir * time * 0.40 + seed * 53.0) * n1(t * 19.0 + dir * time * 0.85 + seed * 17.0) * 2.0;
           // Gas, das vom Scheitel an beiden Schenkeln hinabläuft
           float rain = pow(n1(abs(t - 0.5) * 11.0 - time * 0.55 + seed * 40.0), 5.0) * 2.2;
-          b = (0.40 + 1.8 * foot * vNear) * flow + rain * 0.55;
+          b = (0.40 + 0.7 * foot * vNear) * flow + rain * 0.55;
         } else {
           // Strahl: am Ursprung gleißend, nach außen verlöschend, mit auswärts laufendem Flackern
           float flow = 0.6 + 0.8 * n1(t * 5.0 - time * 0.9 + seed * 71.0);
@@ -2025,7 +2033,7 @@ const sunLoopMat = new THREE.ShaderMaterial({
         col = vec3(1.0, 0.32, 0.03);
         a = b;
       }
-      gl_FragColor = vec4(col * a, 1.0);
+      gl_FragColor = vec4(col * a * nearFade, 1.0);
       #include <colorspace_fragment>
     }`,
 });
@@ -2149,7 +2157,7 @@ function buildSunActivity(sites) {
     FP.push(p.x * 1.002, p.y * 1.002, p.z * 1.002); FPRM.push(size, rnd() * 0.999, strength);
     const near = (r, h) => new THREE.Vector3(p.x + (rnd() - 0.5) * r, p.y + (rnd() - 0.5) * r, p.z + (rnd() - 0.5) * r).normalize().multiplyScalar(h);
     // Plasmanebel: ein paar weiche Wolken dicht über der Oberfläche, größer als der Fußpunkt
-    for (let n = 0; n < 3; n++) { const q = near(size * 3.2, 1.004 + rnd() * size * 1.2); FP.push(q.x, q.y, q.z); FPRM.push(size * (3.0 + rnd() * 3.5), 1 + rnd() * 0.999, 0.10 + 0.15 * rnd() * strength); }
+    for (let n = 0; n < 3; n++) { const q = near(size * 3.2, 1.004 + rnd() * size * 1.2); FP.push(q.x, q.y, q.z); FPRM.push(size * (3.0 + rnd() * 3.5), 1 + rnd() * 0.999, 0.07 + 0.11 * rnd() * strength); }
     // Funken: Gas, das hochgeschleudert wird und zurückfällt
     for (let n = 0; n < 16; n++) { const q = near(size * 2.4, 1); FP.push(q.x, q.y, q.z); FPRM.push(size * (0.5 + rnd() * 1.6), 2 + rnd() * 0.999, 0.5 + 0.5 * rnd()); }
   };
@@ -2172,10 +2180,10 @@ function buildSunActivity(sites) {
     let prev = null;
     for (let a = 0; a < arches; a++) {
       const x = (a - (arches - 1) / 2) * gap, span = span0 * (0.75 + rnd() * 0.5), hgt = span * (0.75 + rnd() * 0.6);
-      for (let j = 0; j < 7; j++) {
+      for (let j = 0; j < 12; j++) {
         const jx = (rnd() - 0.5) * 0.010, f = 1 - rnd() * 0.45;
         thread(at(x + jx, -span / 2 * f + (rnd() - 0.5) * 0.004), at(x + jx + (rnd() - 0.5) * 0.012, span / 2 * f + (rnd() - 0.5) * 0.004), hgt * f * (0.85 + rnd() * 0.3), 0,
-          rowStr * (0.5 + rnd() * 0.6), rowLean + (rnd() - 0.5) * 0.35, 0.05 + rnd() * 0.35, period, 0.0005 + rnd() * 0.0004, rowGroup);
+          rowStr * (0.3 + rnd() * 0.6), rowLean + (rnd() - 0.5) * 0.35, 0.05 + rnd() * 0.35, period, 0.00035 + rnd() * 0.0005, rowGroup);
       }
       const cur = { a: at(x, -span / 2), b: at(x, span / 2), h: hgt, lean: rowLean, wide: 0.2 };
       thread(cur.a, cur.b, hgt, 5, rowStr * 0.7, rowLean, 0.2, period, 0, rowGroup, { c: cur.a, d: cur.b, h: hgt * 0.35, lean: rowLean, wide: 0.1 });
@@ -2190,10 +2198,10 @@ function buildSunActivity(sites) {
       const grp = Math.floor(rnd() * 8), str = 0.35 + 0.3 * s.strength, fan = 0.35 + rnd() * 0.3;
       const fa = at(ox, -span / 2 - 0.05), fb = at(ox, span / 2 - 0.05);
       // Die Fäden laufen an den Fußpunkten zusammen und fächern sich nach oben auf (verschiedene Neigung und Höhe)
-      for (let j = 0; j < 14; j++) {
+      for (let j = 0; j < 34; j++) {
         const q = rnd() * 2 - 1, f = 1 - rnd() * 0.4;
         thread(at(ox + (rnd() - 0.5) * 0.008, -span / 2 - 0.05 + (rnd() - 0.5) * 0.008), at(ox + (rnd() - 0.5) * 0.008, span / 2 - 0.05 + (rnd() - 0.5) * 0.008), hgt * f, 0,
-          str * (0.5 + rnd() * 0.6), lean + q * fan, wide * (0.7 + rnd() * 0.6), ph, 0.0006 + rnd() * 0.0005, grp);
+          str * (0.22 + rnd() * 0.6), lean + q * fan, wide * (0.7 + rnd() * 0.6), ph, 0.00035 + rnd() * 0.0007, grp);
       }
       // Vorhänge aus Gas in der Ebene der Schleife, in verschiedener Neigung gestaffelt: Das gibt der Schleife Fläche und Tiefe
       for (const q of [-0.8, -0.3, 0.25, 0.75]) {
@@ -2207,7 +2215,7 @@ function buildSunActivity(sites) {
       const o = at((rnd() - 0.5) * 0.10, (rnd() < 0.5 ? -1 : 1) * (0.06 + rnd() * 0.05) * k);
       const tiltA = rnd() * Math.PI * 2, tilt = rnd() * 0.5, len = (0.05 + rnd() * 0.07) * k, spread = 0.25 + rnd() * 0.5, ph = 35 + rnd() * 35;
       const axis = o.clone().addScaledVector(X, Math.cos(tiltA) * tilt).addScaledVector(Y, Math.sin(tiltA) * tilt).normalize();
-      for (let j = 0; j < 26; j++) {
+      for (let j = 0; j < 40; j++) {
         const a2 = rnd() * Math.PI * 2, r2 = Math.sqrt(rnd()) * spread;
         const d = axis.clone().addScaledVector(X, Math.cos(a2) * r2).addScaledVector(Y, Math.sin(a2) * r2).normalize();
         thread(o, d, len * (0.45 + rnd() * 0.75), 1, 0.45 + 0.4 * s.strength, (rnd() - 0.5) * 0.5, 0, ph * (0.7 + rnd() * 0.6), 0.0006);
