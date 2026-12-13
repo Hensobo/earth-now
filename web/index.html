@@ -1760,7 +1760,7 @@ const SUN_NOISE = /* glsl */`
 const SUN_SITES = 10;
 const sunSites = Array.from({ length: SUN_SITES }, () => new THREE.Vector4(0, 0, 0, 0));    // Richtung, Stärke
 const sunSurfMat = new THREE.ShaderMaterial({
-  uniforms: { time: { value: 0 }, camPos: { value: camera.position }, sites: { value: sunSites },
+  uniforms: { time: { value: 0 }, act: { value: 1 }, camPos: { value: camera.position }, sites: { value: sunSites },
     spotMap: { value: emptyTex }, hasSpots: { value: 0 }, spotCenter: { value: new THREE.Vector2(0.5, 0.5) }, spotRadius: { value: 0.45 } },
   transparent: true,   // nur damit die Kugel nach den Sternen gezeichnet wird (renderOrder)
   vertexShader: /* glsl */`
@@ -1768,7 +1768,7 @@ const sunSurfMat = new THREE.ShaderMaterial({
     void main() { vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
     uniform float time; uniform vec3 camPos; uniform vec4 sites[${SUN_SITES}];
-    uniform sampler2D spotMap; uniform float hasSpots, spotRadius; uniform vec2 spotCenter;
+    uniform sampler2D spotMap; uniform float hasSpots, spotRadius, act; uniform vec2 spotCenter;
     varying vec3 vPos;
     ${SUN_NOISE}
     // Büschel: Die Oberfläche ist in Zellen geteilt; von der Mitte jeder Zelle strahlen feine, leicht gedrehte
@@ -1825,7 +1825,7 @@ const sunSurfMat = new THREE.ShaderMaterial({
         float ragged = 0.7 + 0.6 * n3(p * 24.0 + float(i) * 3.1);
         plage += st.w * exp(-pow(d / (0.09 * ragged), 2.0));
       }
-      float b = clamp(0.42 + v * 0.62 + min(plage, 1.0) * (0.09 + 0.32 * fine), 0.0, 1.0);
+      float b = clamp(0.42 + v * 0.62 + min(plage, 1.0) * act * (0.09 + 0.32 * fine), 0.0, 1.0);
       // Sonnenflecken: Lage, Größe und Form aus der aktuellen SDO-Aufnahme im sichtbaren Licht (spotMap, gebaut
       // in sunSpotsFromImage). Die Aufnahme zeigt nur die Seite zur Erde (+x); am Rand ist sie zu stark gestaucht.
       float sp = 0.0;
@@ -1910,7 +1910,7 @@ const sunCoronaMat = new THREE.ShaderMaterial({
 // Strahlen über einem Punkt. Die Form rechnet der Vertex-Shader, damit die Bögen wachsen, schwanken und vergehen.
 const SUN_SEG = 44;
 const sunLoopMat = new THREE.ShaderMaterial({
-  uniforms: { time: { value: 0 }, camPos: { value: camera.position }, px: { value: 0.001 } },
+  uniforms: { time: { value: 0 }, act: { value: 1 }, camPos: { value: camera.position }, px: { value: 0.001 } },
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   vertexShader: /* glsl */`
     attribute vec3 footA, footB, footC, footD;
@@ -1978,7 +1978,7 @@ const sunLoopMat = new THREE.ShaderMaterial({
       gl_Position = projectionMatrix * modelViewMatrix * vec4(P, 1.0);
     }`,
   fragmentShader: /* glsl */`
-    uniform float time;
+    uniform float time, act;
     varying vec2 vTs; varying vec3 vPrm; varying float vLife, vThin, vNear;
     float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
     float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
@@ -2033,7 +2033,7 @@ const sunLoopMat = new THREE.ShaderMaterial({
         col = vec3(1.0, 0.32, 0.03);
         a = b;
       }
-      gl_FragColor = vec4(col * a * nearFade, 1.0);
+      gl_FragColor = vec4(col * a * nearFade * act, 1.0);
       #include <colorspace_fragment>
     }`,
 });
@@ -2041,7 +2041,7 @@ const sunLoopMat = new THREE.ShaderMaterial({
 // Plasmanebel (Art 1) und kleine Gasfunken, die aufsteigen und zurückfallen (Art 2). Die Art steht vor dem
 // Komma des Zufallswerts.
 const sunFootMat = new THREE.ShaderMaterial({
-  uniforms: { time: { value: 0 }, px: { value: 0.001 } },
+  uniforms: { time: { value: 0 }, act: { value: 1 }, px: { value: 0.001 } },
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: /* glsl */`
     attribute vec3 prm;   // Größe (Funke: Steighöhe), Art + Zufallswert, Stärke
@@ -2077,7 +2077,7 @@ const sunFootMat = new THREE.ShaderMaterial({
       gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: /* glsl */`
-    uniform float time;
+    uniform float time, act;
     varying float vB, vKind, vSeed;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float noise(vec2 p) {
@@ -2101,7 +2101,7 @@ const sunFootMat = new THREE.ShaderMaterial({
         float g = exp(-d * d * 22.0) * 1.3 + exp(-d * d * 4.0) * 0.22 * (1.0 - d);
         col = mix(vec3(1.0, 0.45, 0.06), vec3(1.0, 0.93, 0.7), clamp(g, 0.0, 1.0)) * g * vB;
       }
-      gl_FragColor = vec4(col, 1.0);
+      gl_FragColor = vec4(col * act, 1.0);
       #include <colorspace_fragment>
     }`,
 });
@@ -2240,6 +2240,11 @@ function buildSunActivity(sites) {
   sunFeet.geometry.dispose(); sunFeet.geometry = f;
 }
 buildSunActivity([]);
+// Die Stürme erscheinen erst, wenn feststeht, wo sie sitzen: In der App kommen die Orte aus der NASA-Aufnahme,
+// die erst nach dem Start eintrifft. Bis dahin stünden Stürme an Ersatzorten da und sprängen dann um.
+// sunShownAt: ab wann sie (weich) eingeblendet werden; null = noch warten.
+let sunShownAt = null;
+const sunShowStorms = () => { sunShownAt = performance.now(); requestRender(); };
 
 // Glühen der 3D-Sonne: Das Bild wird mit vollem Helligkeitsumfang gerechnet (heller als Weiß ist erlaubt), alles
 // sehr Helle strahlt weich in die Umgebung aus, und erst am Ende werden die Tonwerte auf den Bildschirm gebracht.
@@ -2394,8 +2399,9 @@ function sunSpotsFromImage(im, cx, cy, R) {
 // Zwei Bilder, je nach Ansicht: sichtbares Licht (HMI) für die Scheibe, 304 Å für die Orte der aktiven Regionen
 const sdoGot = { hmi: 0, aia: 0 };   // Zeitpunkt des letzten Versuchs
 let sdoLive = false;                 // die Scheibe zeigt gerade das echte Bild
-function sdoImage(file, onload) {
+function sdoImage(file, onload, onerror) {
   const img = new Image();
+  if (onerror) img.onerror = onerror;
   img.crossOrigin = 'anonymous';
   img.onload = () => { try { onload(img); } catch (e) { /* bleibt bei der gerechneten Sonne */ } requestRender(); };
   img.src = `remote/sdo/${file}?t=${Math.floor(Date.now() / 3.6e6)}`;
@@ -2408,7 +2414,10 @@ function loadSdo() {
     sdoImage('latest_2048_0304.jpg', (img) => {
       const sites = img.width === img.height && img.width >= 1024 ? sunSitesFromImage(img) : [];
       if (sites.length) { buildSunActivity(sites); sdoState = 'ok'; }
-    });
+      sunShowStorms();   // auch nach einer späteren neuen Aufnahme: neu einblenden statt umspringen
+    }, () => { if (sunShownAt === null) sunShowStorms(); });
+    // Kommt die Aufnahme nicht (offline, Server langsam): nach 8 s mit den Ersatzorten zeigen
+    setTimeout(() => { if (sunShownAt === null) sunShowStorms(); }, 8000);
   }
   if (now - sdoGot.hmi > 3.6e6) {   // für beide Ansichten: die Scheibe selbst und die Flecken der 3D-Ansicht
     sdoGot.hmi = now;
@@ -2950,6 +2959,12 @@ function frame() {
   if (sunMesh.visible) {
     const s3 = !!cfg.sun3d;
     if (sunSphere.visible !== s3) { sun3dParts.forEach((m) => { m.visible = s3; }); sunFlat.visible = !s3; loadSdo(); }
+    if (s3) {
+      if (sunShownAt === null && !SDO_OK) sunShownAt = performance.now() - 1e6;   // ohne Aufnahme (Browser): gleich da
+      const k = capture ? 1 : sunShownAt === null ? 0 : Math.min(1, (performance.now() - sunShownAt) / 2500);
+      sunSurfMat.uniforms.act.value = sunLoopMat.uniforms.act.value = sunFootMat.uniforms.act.value = k * k * (3 - 2 * k);
+      if (k < 1) requestRender();
+    }
     sunFlat.quaternion.copy(camera.quaternion);
     sunMat.uniforms.time.value = sunSurfMat.uniforms.time.value = sunCoronaMat.uniforms.time.value = sunLoopMat.uniforms.time.value = sunFootMat.uniforms.time.value = sec;
     sunLoopMat.uniforms.px.value = sunFootMat.uniforms.px.value = 2 * Math.tan(camera.fov * DEG / 2) / renderer.domElement.height;
