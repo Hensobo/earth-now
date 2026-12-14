@@ -828,12 +828,19 @@ const planetMat = new THREE.ShaderMaterial({
       // Dunst: Zum Rand hin schaut man durch immer mehr Luft, die Oberfläche verschwindet darin. Am Rand hat er
       // genau den Wert, mit dem der Saum darüber (haloMat) beginnt.
       float hz = 1.0 - exp(-1.6 * haloAmt * pow(1.0 - mu, 4.0));
-      color = color * (1.0 - hz) + haloColor * hz * smoothstep(-0.12, 0.25, mu0) * 0.85;
+      // Der Kugelrand wird gerechnet und über einen Bildpunkt geglättet (der Renderer glättet keine Kanten): Im
+      // letzten Bildpunkt läuft die Oberfläche aus und der Dunst erreicht den Wert, mit dem der Saum beginnt.
+      // Sonst steht der Rand als Treppe da, am deutlichsten bei Uranus und Neptun.
+      vec3 Dv = normalize(vPos - camPos);
+      float rc = length(camPos + Dv * max(-dot(camPos, Dv), 0.0));
+      float edgeA = clamp((1.0 - rc) / max(fwidth(rc), 1e-6) + 0.5, 0.0, 1.0);
+      hz = mix(1.0 - exp(-1.6 * haloAmt), hz, edgeA);
+      color = color * (1.0 - hz) * edgeA + haloColor * hz * smoothstep(-0.12, 0.25, mu0) * 0.85;
       gl_FragColor = vec4(color, 1.0);
       #include <colorspace_fragment>
     }`,
 });
-const planet = new THREE.Mesh(new THREE.SphereGeometry(1, 192, 96), planetMat);
+const planet = new THREE.Mesh(new THREE.SphereGeometry(1.0003, 192, 96), planetMat);   // knapp größer: Das Vieleck soll die gerechnete Kugel ganz bedecken, den Rand glättet der Shader
 
 // Leuchtsaum außerhalb des Planetenrands (dünne Atmosphäre: Mars, Venus, Gasplaneten)
 const HALO = 1.06;   // Außenrand der Dunsthülle; dort ist sie auf null ausgelaufen
@@ -1920,6 +1927,7 @@ const sunLoopMat = new THREE.ShaderMaterial({
     attribute vec4 ts;    // Lage entlang des Fadens 0…1, Seite −1/+1; Fläche: von wo bis wo der Streifen quer reicht (−1…+1)
     uniform float time, px; uniform vec3 camPos;
     varying vec2 vTs; varying vec3 vPrm; varying float vLife, vThin, vNear;
+    varying vec2 vFr; varying float vAl;   // nur Gasvolumen: Drehung des Bands im festen Rahmen des Bogens, Streckung des Musters
     float uu, grow, sway, shift;
     float hsh(float x) { return fract(sin(x * 12.9898) * 43758.5453); }
     vec3 arch(float t, vec3 fa, vec3 fb, float H, float lean, float wide) {
@@ -1954,6 +1962,7 @@ const sunLoopMat = new THREE.ShaderMaterial({
       vec3 P = curve(ts.x);
       vTs = vec2(ts.x, uu); vPrm = prm.yzw;
       vLife = smoothstep(0.0, 0.07, lf) * (1.0 - smoothstep(0.80, 1.0, lf)) * step(0.16, hD);
+      vFr = vec2(1.0, 0.0); vAl = 1.0;
       vThin = 1.0; vNear = 1.0;   // Flächen blendet der Fragment-Shader dicht vor der Kamera aus (je Bildpunkt, nicht je Eckpunkt)
       if (prm.z < 1.5 || prm.z > 2.5 && prm.z < 4.5) {
         vec3 T = normalize(curve(ts.x + 0.012) - curve(ts.x - 0.012));
@@ -1969,8 +1978,13 @@ const sunLoopMat = new THREE.ShaderMaterial({
           vNear = clamp(shp.w / minW, 0.0, 1.0); vNear *= vNear;   // aus der Ferne keine gleißenden Fußpunkte, sonst wird die Region ein Klecks
           P += sd * (w * 4.0 * ts.y);
         } else {
-          // Schein: breites, weiches Band; nach oben hin breiter
+          // Gasvolumen: ein Schlauch um den Bogen (oder Kegel um den Strahl), als Band zur Kamera gedreht. Der
+          // Fragment-Shader rechnet durch den Schlauch hindurch; dafür braucht er die Drehung des Bands gegen
+          // einen Rahmen, der am Bogen fest ist. So bleibt das Gas an seinem Ort, wenn die Kamera wandert.
           float up = prm.z > 3.5 ? ts.x : sin(3.14159265 * ts.x);
+          vec3 Nr = normalize(P - T * dot(P, T)), Br = cross(T, Nr);
+          vFr = vec2(dot(sd, Nr), dot(sd, Br));
+          vAl = 0.9 * prm.x / max(shp.w, 1e-5);
           P += sd * (shp.w * (0.45 + 0.9 * up) * ts.y);
           vThin = 1.0 - smoothstep(0.25, 0.6, shp.w / dist);   // dicht vor der Kamera kein Nebel über dem ganzen Bild
         }
@@ -1980,6 +1994,8 @@ const sunLoopMat = new THREE.ShaderMaterial({
   fragmentShader: /* glsl */`
     uniform float time, act;
     varying vec2 vTs; varying vec3 vPrm; varying float vLife, vThin, vNear;
+    varying vec2 vFr; varying float vAl;
+    ${SUN_NOISE}
     float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
     float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
     void main() {
@@ -2026,11 +2042,21 @@ const sunLoopMat = new THREE.ShaderMaterial({
         col = mix(vec3(1.0, 0.30, 0.02), vec3(1.0, 0.70, 0.22), clamp(b * 1.2, 0.0, 1.0));
         a = b;
       } else {
-        // Schein: weicher Nebel um Bögen und Fächer
-        float g = exp(-u * u * 3.2) * (1.0 - u * u);
-        float along = type > 3.5 ? pow(1.0 - t, 1.3) * smoothstep(0.0, 0.03, t) * (1.0 + 2.0 * exp(-t / 0.08)) : 0.45 + min(foot, 1.0);
-        b = vPrm.z * vLife * vThin * g * along * (0.7 + 0.5 * n1(t * 5.0 + dir * time * 0.1 + seed * 30.0));
-        col = vec3(1.0, 0.32, 0.03);
+        // Gasvolumen: Der Sehstrahl läuft durch einen Schlauch aus leuchtendem Gas. An sechs Stellen entlang des
+        // Strahls wird die Dichte gerechnet (zur Achse hin dichter, in langen Schlieren entlang des Bogens) und
+        // aufaddiert. Die Schlieren liegen im Raum fest: Von der Seite gesehen verschieben sie sich gegeneinander.
+        float hh = sqrt(max(1.0 - u * u, 0.0)), acc = 0.0;
+        for (int i = 0; i < 6; i++) {
+          float zr = hh * (-1.0 + (float(i) + 0.5) / 3.0);
+          float fall = 1.0 - (u * u + zr * zr);
+          vec2 xy = vec2(u * vFr.x - zr * vFr.y, u * vFr.y + zr * vFr.x);
+          vec3 c = vec3(t * vAl + dir * time * 0.035 + seed * 31.0, xy * 2.3);
+          float n = n3(c) * 0.6 + n3(c * 2.7 + 11.3) * 0.4;
+          acc += fall * fall * smoothstep(0.40, 0.72, n);
+        }
+        float along = type > 3.5 ? pow(1.0 - t, 1.3) * smoothstep(0.0, 0.03, t) * (1.0 + 2.0 * exp(-t / 0.08)) : 0.55 + 0.45 * min(foot, 1.0);
+        b = 2.4 * vPrm.z * vLife * vThin * acc * hh / 3.0 * along;
+        col = mix(vec3(1.0, 0.26, 0.02), vec3(1.0, 0.62, 0.18), clamp(b * 1.5, 0.0, 1.0));
         a = b;
       }
       gl_FragColor = vec4(col * a * nearFade * act, 1.0);
@@ -2045,7 +2071,9 @@ const sunFootMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: /* glsl */`
     attribute vec3 prm;   // Größe (Funke: Steighöhe), Art + Zufallswert, Stärke
+    attribute vec2 lif;   // Dauer und Gruppe der Bögen, die hier fußen (Dauer 0: leuchtet immer)
     uniform float time, px;
+    float hsh(float x) { return fract(sin(x * 12.9898) * 43758.5453); }
     varying float vB, vKind, vSeed;
     void main() {
       float kind = floor(prm.y), sd = fract(prm.y);
@@ -2073,6 +2101,13 @@ const sunFootMat = new THREE.ShaderMaterial({
         vB = prm.z * (0.7 + 0.3 * sin(time * (0.6 + sd) + sd * 60.0));
         gl_PointSize = clamp(sz, 2.0, 160.0);
         vB *= min(1.0, sz * sz / 4.0) * clamp(sz / 10.0, 0.25, 1.0);   // kleiner als zwei Bildpunkte: entsprechend schwächer statt ein heller Klotz
+      }
+      // Im Takt der Bögen: Sind sie gerade vergangen (oder entsteht in diesem Durchlauf nichts), glimmt der
+      // Fußpunkt nur noch schwach. Dieselbe Rechnung wie vLife im Shader der Bögen.
+      if (lif.x > 0.0) {
+        float ph = time / lif.x + lif.y / 8.0, lf = fract(ph);
+        float on = smoothstep(0.0, 0.07, lf) * (1.0 - smoothstep(0.80, 1.0, lf)) * step(0.16, hsh(lif.y * 13.1 + lif.x * 0.37 + floor(ph) * 7.7 + 5.3));
+        vB *= 0.2 + 0.8 * on;
       }
       gl_Position = projectionMatrix * mv;
     }`,
@@ -2134,7 +2169,7 @@ function buildSunActivity(sites) {
     const dir = latLonToVec(lat, lon);
     if (all.every((s) => s.dir.angleTo(dir) > 0.4)) all.push({ dir, strength: 0.45 + rnd() * 0.55, limb: false });
   }
-  const A = [], B = [], C = [], D = [], PRM = [], SHP = [], EDG = [], TS = [], IDX = [], FP = [], FPRM = [];
+  const A = [], B = [], C = [], D = [], PRM = [], SHP = [], EDG = [], TS = [], IDX = [], FP = [], FPRM = [], FLIF = [];
   let nv = 0;
   // Ein Faden: (SUN_SEG+1) Punktpaare; type 0 = Bogen von a nach b, 1 = Strahl ab a in Richtung b
   // type 2 = Fläche zwischen dem Bogen a→b und dem Bogen o.c→o.d, 3/4 = weicher Schein um Bogen/Strahl.
@@ -2153,7 +2188,8 @@ function buildSunActivity(sites) {
     for (let k = 0; k < SUN_SEG; k++) { const o = nv + k * 2; IDX.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
     nv += (SUN_SEG + 1) * 2;
   };
-  const foot = (p, size, strength) => {
+  const foot = (p, size, strength, period = 0, group = 0) => {
+    for (let n = 0; n < 20; n++) FLIF.push(period, group);   // Fußpunkt, 3 Wolken, 16 Funken
     FP.push(p.x * 1.002, p.y * 1.002, p.z * 1.002); FPRM.push(size, rnd() * 0.999, strength);
     const near = (r, h) => new THREE.Vector3(p.x + (rnd() - 0.5) * r, p.y + (rnd() - 0.5) * r, p.z + (rnd() - 0.5) * r).normalize().multiplyScalar(h);
     // Plasmanebel: ein paar weiche Wolken dicht über der Oberfläche, größer als der Fußpunkt
@@ -2186,10 +2222,11 @@ function buildSunActivity(sites) {
           rowStr * (0.3 + rnd() * 0.6), rowLean + (rnd() - 0.5) * 0.35, 0.05 + rnd() * 0.35, period, 0.00035 + rnd() * 0.0005, rowGroup);
       }
       const cur = { a: at(x, -span / 2), b: at(x, span / 2), h: hgt, lean: rowLean, wide: 0.2 };
+      thread(cur.a, cur.b, hgt * 0.9, 3, rowStr * 0.55, rowLean, 0.2, period, span * 0.20, rowGroup);   // Gasvolumen um den Bogen
       thread(cur.a, cur.b, hgt, 5, rowStr * 0.7, rowLean, 0.2, period, 0, rowGroup, { c: cur.a, d: cur.b, h: hgt * 0.35, lean: rowLean, wide: 0.1 });
       if (prev) thread(prev.a, prev.b, prev.h, 2, rowStr * 0.55, prev.lean, prev.wide, period, 0, rowGroup, { c: cur.a, d: cur.b, h: cur.h, lean: cur.lean, wide: cur.wide });   // Gewölbe von Bogen zu Bogen
       prev = cur;
-      foot(at(x, -span / 2 * 0.8), 0.012 * k, 0.55); foot(at(x, span / 2 * 0.8), 0.012 * k, 0.55);
+      foot(at(x, -span / 2 * 0.8), 0.012 * k, 0.55, period, rowGroup); foot(at(x, span / 2 * 0.8), 0.012 * k, 0.55, period, rowGroup);
     }
     // 2. Große Schleife mit Bauch über starken Regionen und am Rand: wenige, weit ausladende Fäden
     if (s.limb || s.strength > 0.55) {
@@ -2208,7 +2245,8 @@ function buildSunActivity(sites) {
         const h = hgt * (0.82 + rnd() * 0.2), l = lean + q * fan, w = wide * (0.8 + rnd() * 0.4);
         thread(fa, fb, h, 5, str * (0.6 + rnd() * 0.5), l, w, ph, 0, grp, { c: fa, d: fb, h: h * (0.25 + rnd() * 0.2), lean: l + (rnd() - 0.5) * 0.15, wide: w * 0.5 });
       }
-      foot(at(ox, -span / 2 * 0.8 - 0.05), 0.018 * k, 0.7); foot(at(ox, span / 2 * 0.8 - 0.05), 0.018 * k, 0.7);
+      for (const q of [-0.5, 0.5]) thread(fa, fb, hgt * (0.8 + rnd() * 0.15), 3, str * 0.5, lean + q * fan, wide, ph, span * (0.22 + rnd() * 0.1), grp);   // Gasvolumen in der Schleife
+      foot(at(ox, -span / 2 * 0.8 - 0.05), 0.018 * k, 0.7, ph, grp); foot(at(ox, span / 2 * 0.8 - 0.05), 0.018 * k, 0.7, ph, grp);
     }
     // 3. Fächer: Strahlen, die von einem gleißenden Punkt auseinanderlaufen
     if (rnd() < 0.25 + 0.5 * s.strength) {
@@ -2236,7 +2274,7 @@ function buildSunActivity(sites) {
   g.setIndex(IDX);
   sunLoops.geometry.dispose(); sunLoops.geometry = g;
   const f = new THREE.BufferGeometry();
-  set(f, 'position', FP, 3); set(f, 'prm', FPRM, 3);
+  set(f, 'position', FP, 3); set(f, 'prm', FPRM, 3); set(f, 'lif', FLIF, 2);
   sunFeet.geometry.dispose(); sunFeet.geometry = f;
 }
 buildSunActivity([]);
