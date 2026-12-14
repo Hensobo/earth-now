@@ -6,7 +6,10 @@ Static website for Earth Now, served by GitHub Pages at <https://hensobo.github.
 site/
   index.html              the page (no third-party requests, no cookies, no tracking)
   info/index.html         privacy and credits
+  zh/index.html           Simplified Chinese page (shares CSS, JS, images and video)
+  zh/info/index.html      Simplified Chinese privacy and credits
   404.html                "Lost in orbit" (GitHub Pages serves it for any missing path)
+  check-zh.sh             checks the Chinese pages (alternates, sitemap, IDs, local assets)
   assets/css/site.css     all styles; design notes in design/website/DESIGN.md
   assets/js/site.js       the page clock: scroll runs it up to 24 h ahead and drives the
                           globe's lighting, the page colour, the header clock and the live facts
@@ -27,7 +30,10 @@ python3 -m http.server 8000 --directory site
 ```
 
 Then open <http://localhost:8000>. Add `?t=2026-06-21T18:00:00Z` to start the page clock at another
-moment (useful to check the day, sunrise and night colours).
+moment (useful to check the day, sunrise and night colours). The Chinese pages are at
+<http://localhost:8000/zh/> and <http://localhost:8000/zh/info/>.
+
+Run `bash site/check-zh.sh` before committing changes to the website; CI runs the same check.
 
 ## Deployment
 

@@ -28,6 +28,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Check website translations
+        run: bash site/check-zh.sh
+
       - name: Use newest Xcode
         run: |
           XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)

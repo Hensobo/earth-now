@@ -70,11 +70,30 @@
     ['Santiago', -33.45, -70.67, 'America/Santiago'], ['Buenos Aires', -34.60, -58.38, 'America/Argentina/Buenos_Aires'],
     ['São Paulo', -23.55, -46.63, 'America/Sao_Paulo'], ['Nuuk', 64.18, -51.72, 'America/Nuuk'], ['Praia', 14.93, -23.51, 'Atlantic/Cape_Verde'],
   ];
+
+  // Chinese display names for the same places (order and coordinates stay in CITIES).
+  const ZH_CITIES = {
+    Berlin: '柏林', London: '伦敦', Paris: '巴黎', Madrid: '马德里', Lisbon: '里斯本', Rome: '罗马',
+    Vienna: '维也纳', Zurich: '苏黎世', Amsterdam: '阿姆斯特丹', Stockholm: '斯德哥尔摩', Helsinki: '赫尔辛基',
+    Athens: '雅典', Istanbul: '伊斯坦布尔', Moscow: '莫斯科', Warsaw: '华沙', Prague: '布拉格',
+    Copenhagen: '哥本哈根', Oslo: '奥斯陆', Dublin: '都柏林', Brussels: '布鲁塞尔', 'Reykjavík': '雷克雅未克',
+    Cairo: '开罗', Lagos: '拉各斯', Nairobi: '内罗毕', Johannesburg: '约翰内斯堡', Casablanca: '卡萨布兰卡',
+    Kinshasa: '金沙萨', Dubai: '迪拜', Tehran: '德黑兰', Karachi: '卡拉奇', Mumbai: '孟买', Dhaka: '达卡',
+    Almaty: '阿拉木图', Bangkok: '曼谷', Jakarta: '雅加达', Singapore: '新加坡', 'Hong Kong': '香港',
+    Shanghai: '上海', Manila: '马尼拉', Seoul: '首尔', Tokyo: '东京', Ulaanbaatar: '乌兰巴托',
+    Vladivostok: '符拉迪沃斯托克', Perth: '珀斯', Sydney: '悉尼', Melbourne: '墨尔本', Auckland: '奥克兰',
+    Suva: '苏瓦', Honolulu: '檀香山', Anchorage: '安克雷奇', Vancouver: '温哥华', 'Los Angeles': '洛杉矶',
+    Denver: '丹佛', 'Mexico City': '墨西哥城', Chicago: '芝加哥', Toronto: '多伦多', 'New York': '纽约',
+    Halifax: '哈利法克斯', 'Bogotá': '波哥大', Lima: '利马', Santiago: '圣地亚哥',
+    'Buenos Aires': '布宜诺斯艾利斯', 'São Paulo': '圣保罗', Nuuk: '努克', Praia: '普拉亚',
+  };
+  const zh = html.lang.toLowerCase().startsWith('zh');
+  const cityName = (name) => (zh ? ZH_CITIES[name] || name : name);
   const place = (() => {
     let tz = '';
     try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch {}
     const hit = CITIES.find((c) => c[3] === tz);
-    if (hit) return { name: hit[0], lat: hit[1], lon: hit[2], known: true };
+    if (hit) return { name: cityName(hit[0]), lat: hit[1], lon: hit[2], known: true };
     // Unknown zone: the longitude that matches the clock offset, mid-latitudes.
     return { name: '', lat: 40, lon: wrap180(-new Date().getTimezoneOffset() / 60 * 15), known: false };
     // Restored scroll position (reload, Back, bfcache): set the header state right away.
@@ -137,10 +156,10 @@
     subsolar: qsa('[data-subsolar]'), sunrise: qsa('[data-sunrise]'), sunset: qsa('[data-sunset]'),
   };
   const setText = (list, t) => list.forEach((n) => { if (n.textContent !== t) n.textContent = t; });
-  const fmtTime = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  const fmtTime = new Intl.DateTimeFormat(zh ? 'zh-CN' : undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   const coord = (v, p, n) => `${Math.abs(v).toFixed(1)}° ${v >= 0 ? p : n}`;
-  setText(el.place, place.known ? `in ${place.name}` : '');
-  setText(el.placeName, place.known ? place.name : 'your time zone');
+  setText(el.place, place.known ? (zh ? `在${place.name}` : `in ${place.name}`) : '');
+  setText(el.placeName, place.known ? place.name : (zh ? '你的时区' : 'your time zone'));
 
   function edgeCities(sun) {
     let rise = null, set = null;
@@ -151,7 +170,7 @@
       if (morning && (!rise || a < rise.a)) rise = { n: c[0], a };
       if (!morning && (!set || a < set.a)) set = { n: c[0], a };
     }
-    return { rise: rise && rise.n, set: set && set.n };
+    return { rise: rise && cityName(rise.n), set: set && cityName(set.n) };
   }
 
   // ---------------------------------------------------------------- the driver
@@ -169,7 +188,9 @@
     if (w !== lastWght) { lastWght = w; wghtEls.forEach((n) => n.style.setProperty('--wght', String(w))); }
     setText(el.clock, fmtTime.format(date));
     const mins = Math.round(hours * 60);
-    setText(el.ahead, mins < 1 ? 'Live' : `+${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')} min`);
+    setText(el.ahead, mins < 1 ? (zh ? '实时' : 'Live')
+      : zh ? `+${Math.floor(mins / 60)} 小时 ${String(mins % 60).padStart(2, '0')} 分`
+           : `+${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')} min`);
     setText(el.subsolar, `${coord(sun.lat, 'N', 'S')}, ${coord(sun.lon, 'E', 'W')}`);
     if (citiesLive) {
       const edge = edgeCities(sun);
@@ -225,7 +246,7 @@
       setTimeout(ready, 250);
     }, { once: true });
     setTimeout(ready, 6000);
-    frame.src = 'earth/index.html?' + p.toString();
+    frame.src = (document.body.dataset.root || '') + 'earth/index.html?' + p.toString();
   }
   if (document.readyState === 'complete') setTimeout(loadEarth, 200);
   else addEventListener('load', () => setTimeout(loadEarth, 200), { once: true });
@@ -264,7 +285,7 @@
   const statement = qs('.statement');
   // Reserve the paragraph's height for the longest names, so the sections below never move.
   const bigLine = statement && statement.querySelector('p.big');
-  const LONGEST = CITIES.map((c) => c[0]).sort((x, y) => y.length - x.length)[0];
+  const LONGEST = CITIES.map((c) => cityName(c[0])).sort((x, y) => y.length - x.length)[0];
   function reserve() {
     if (!bigLine) return;
     const spans = [...el.sunrise, ...el.sunset], keep = spans.map((n) => n.textContent);

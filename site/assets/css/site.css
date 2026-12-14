@@ -460,3 +460,36 @@ html.js.motion-ready [data-rise] { visibility: visible; }
   html.js [data-rise] { visibility: visible; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
+
+/* ---------------------------------------------------------------- 简体中文 */
+:lang(zh) {
+  --f: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', ui-sans-serif, system-ui, sans-serif;
+}
+:lang(zh) body { line-height: 1.7; }
+:lang(zh) .display {
+  font-stretch: 100%; font-weight: 700; font-variation-settings: normal;
+  letter-spacing: -0.02em; line-height: 1.04;
+}
+:lang(zh) .hero h1 { font-weight: 700; line-height: 1.18; }
+:lang(zh) .hero h1 .line { padding: .1em 0 .14em; margin: -.1em 0 -.14em; }
+:lang(zh) .hero h1 .line + .line { padding-left: .2em; }
+:lang(zh) .hero__lead { max-width: 30em; line-height: 1.6; }
+:lang(zh) .index__head p { max-width: 28em; }
+:lang(zh) .views__head p { max-width: 34em; }
+:lang(zh) .statement .aside { max-width: 30em; }
+:lang(zh) .page .lead { max-width: 30em; }
+:lang(zh) .statement p.big { text-indent: 2em; line-height: 1.55; letter-spacing: 0; }
+:lang(zh) .row h3,
+:lang(zh) .mac__text h2,
+:lang(zh) .faq__head h2,
+:lang(zh) .page h2 { font-stretch: 100%; letter-spacing: -0.02em; }
+:lang(zh) .page .body p { line-height: 1.75; }
+
+/* the small language switch in the header (visible on phones too) */
+.lang { opacity: .72; text-decoration: none; }
+@media (hover: hover) { .lang:hover { opacity: 1; text-decoration: underline; text-underline-offset: .25em; } }
+.lang:focus-visible { opacity: 1; text-decoration: underline; text-underline-offset: .25em; }
+@media (max-width: 760px) { .top nav a.lang { display: inline-block; } }
+
+/* An anchor jump can land on a light section before the header's colour state catches up. */
+html.sky-light .top { color: var(--ink); }

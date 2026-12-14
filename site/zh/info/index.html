@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>隐私与致谢 · Earth Now</title>
+<meta name="description" content="Earth Now 和本网站如何处理你的数据（什么都不做），以及这个 app 所依托的 NASA、EUMETSAT 与开源成果。">
+<meta name="theme-color" content="#05060d">
+<link rel="canonical" href="https://hensobo.github.io/earth-now/zh/info/">
+<link rel="alternate" hreflang="en" href="https://hensobo.github.io/earth-now/info/">
+<link rel="alternate" hreflang="zh-Hans" href="https://hensobo.github.io/earth-now/zh/info/">
+<link rel="alternate" hreflang="x-default" href="https://hensobo.github.io/earth-now/info/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Earth Now">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="隐私与致谢 · Earth Now">
+<meta property="og:description" content="没有跟踪，没有账户。基于 NASA 影像、EUMETSAT 云图数据与 three.js 构建。">
+<meta property="og:url" content="https://hensobo.github.io/earth-now/zh/info/">
+<meta property="og:image" content="https://hensobo.github.io/earth-now/assets/screenshots/social-preview.png?v=2">
+<meta property="og:image:alt" content="地球一半是白天，一半是夜晚，夜面亮起城市灯光">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="隐私与致谢 · Earth Now">
+<meta name="twitter:description" content="没有跟踪，没有账户。基于 NASA 影像、EUMETSAT 云图数据与 three.js 构建。">
+<meta name="twitter:image" content="https://hensobo.github.io/earth-now/assets/screenshots/social-preview.png?v=2">
+<link rel="icon" href="../../favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="../../assets/icon/favicon-64.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="../../assets/icon/apple-touch-icon.png">
+<link rel="preload" href="../../assets/fonts/bricolage-200_800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../assets/css/site.css?v=20261214">
+<script>document.documentElement.classList.add('js')</script>
+<script defer src="../../assets/vendor/gsap.min.js"></script>
+<script defer src="../../assets/vendor/ScrollTrigger.min.js"></script>
+<script defer src="../../assets/vendor/SplitText.min.js"></script>
+<script defer src="../../assets/vendor/lenis.min.js"></script>
+<script defer src="../../assets/js/site.js?v=20261214"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到主要内容</a>
+<div class="sky" aria-hidden="true"></div>
+<header class="top">
+  <div class="wrap top__in">
+    <a class="brand" href="../../" aria-label="Earth Now，首页"><img src="../../assets/icon/app-icon-128.png" alt="" width="30" height="30">Earth Now</a>
+    <p class="clock mono"><span><span data-clock>本地时间</span> <span data-place></span></span><span class="clock__ahead">实时</span></p>
+    <nav aria-label="主导航">
+      <a class="roll" href="../#features"><span>功能</span><span aria-hidden="true">功能</span></a>
+      <a class="roll" href="../#views"><span>视角</span><span aria-hidden="true">视角</span></a>
+      <a class="roll" href="../#faq"><span>常见问题</span><span aria-hidden="true">常见问题</span></a>
+      <a class="roll gh" href="https://github.com/Hensobo/earth-now" aria-label="GitHub 上的 Earth Now"><span>GitHub</span><span aria-hidden="true">GitHub</span></a>
+      <a class="lang" href="../../info/" hreflang="en" lang="en">English</a>
+      <a class="btn btn--sm" href="../#download">下载</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" tabindex="-1" class="page">
+  <div class="wrap">
+    <h1 class="display" data-rise>隐私与致谢</h1>
+    <p class="lead" data-rise>你的数据留在你的 Mac 上。这些画面来自 NASA 和气象卫星。</p>
+
+    <section class="grid" aria-labelledby="p-app">
+      <h2 id="p-app">这个 app</h2>
+      <div class="body">
+        <p><b>Earth Now 不收集任何数据。</b>没有统计分析，没有账户，也不会在后台检查更新。它只下载公开数据：每隔几小时从 <code>clouds.matteason.co.uk</code> 下载云图；显示国际空间站时，每天两次从 <code>celestrak.org</code> 下载空间站轨道；开启极光时，每 30 分钟从 <code>services.swpc.noaa.gov</code> 下载极光临近预报与活动数据。如果你选择“极致”纹理细节，详图包只会从 <code>github.com</code> 下载一次。只有在你搜索地点时，搜索文字才会发给 Apple Maps。和任何网络请求一样，这些服务器能看到你的 IP 地址。</p>
+        <p>国际空间站和极光默认开启。你可以在设置里把两者都关掉，之后 app 就不再请求这些数据。</p>
+      </div>
+    </section>
+
+    <section class="grid" aria-labelledby="p-web">
+      <h2 id="p-web">本网站</h2>
+      <div class="body">
+        <p><b>没有 Cookie，没有跟踪器，不加载外部字体或脚本。</b>所有内容都由 GitHub Pages 提供；GitHub 可能出于安全记录你的 IP 地址（参见<a class="link" href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub 隐私声明</a>）。首页的实时地球会从 <code>clouds.matteason.co.uk</code> 加载云图，从 <code>services.swpc.noaa.gov</code> 加载极光临近预报。和任何网络请求一样，这些服务器能看到你的 IP 地址。</p>
+        <p>首页的时钟和颜色由你的浏览器按你的时区设置算出。页面从不询问你的位置，也不会把任何内容发往别处。</p>
+      </div>
+    </section>
+
+    <section class="grid" aria-labelledby="p-credits">
+      <h2 id="p-credits">致谢与许可</h2>
+      <div class="body">
+        <ul class="credits">
+          <li><b>白天地球</b><span>NASA Earth Observatory，Blue Marble: Next Generation（Reto St&ouml;ckli）。公有领域。</span></li>
+          <li><b>夜间灯光</b><span>NASA Earth Observatory，Black Marble 2016，Suomi NPP VIIRS。公有领域。</span></li>
+          <li><b>实时云图</b><span><a class="link" href="https://github.com/matteason/live-cloud-maps">matteason/live-cloud-maps</a>，图像 CC0 1.0。包含经修改的 EUMETSAT 数据。</span></li>
+          <li><b>极光</b><span>NOAA Space Weather Prediction Center，OVATION 极光临近预报与行星 K 指数。公有领域。</span></li>
+          <li><b>恒星</b><span>Yale Bright Star Catalogue，第 5 修订版（D. Hoffleit, W. H. Warren Jr., 1991）。</span></li>
+          <li><b>银河</b><span>NASA/Goddard Space Flight Center Scientific Visualization Studio，Deep Star Maps 2020。Gaia DR2：ESA/Gaia/DPAC。</span></li>
+          <li><b>星座与深空天体</b><span><a class="link" href="https://github.com/ofrohn/d3-celestial">d3-celestial</a>，作者 Olaf Frohn。BSD 3-Clause License。</span></li>
+          <li><b>国际空间站模型</b><span>NASA，International Space Station (IGOAL)，取自 NASA-3D-Resources，经简化。</span></li>
+          <li><b>国际空间站轨道</b><span><a class="link" href="https://celestrak.org">CelesTrak</a>，公开轨道数据，由 <a class="link" href="https://github.com/shashwatak/satellite-js">satellite.js</a> 计算（MIT License）。</span></li>
+          <li><b>静态云层、法线与高光贴图</b><span>three.js 示例纹理。MIT License。</span></li>
+          <li><b>3D 渲染</b><span><a class="link" href="https://threejs.org">three.js</a> 0.160.0。MIT License。</span></li>
+          <li><b>网站动效</b><span><a class="link" href="https://gsap.com">GSAP</a>（standard no-charge license）与 <a class="link" href="https://github.com/darkroomengineering/lenis">Lenis</a>（MIT），由本站提供。</span></li>
+          <li><b>字体</b><span>Bricolage Grotesque 与 Geist Mono，SIL Open Font License，由本站提供。</span></li>
+        </ul>
+        <p class="notice"><b>声明：</b>app 内与首页上的实时云图包含经修改的 EUMETSAT 数据，由 live-cloud-maps 依据<a class="link" href="https://www.eumetsat.int/eumetsat-data-licensing">EUMETSAT 许可条件</a>提供。</p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__links">
+      <a class="btn" href="https://github.com/Hensobo/earth-now/releases/latest/download/EarthNow.dmg">下载 Mac 版</a>
+      <nav aria-label="页脚导航">
+        <a href="https://github.com/Hensobo/earth-now">GitHub</a>
+        <a href="https://github.com/Hensobo/earth-now/releases">版本</a>
+        <a href="./" aria-current="page">隐私与致谢</a>
+        <a href="https://github.com/Hensobo/earth-now/blob/main/LICENSE">MIT License</a>
+      </nav>
+    </div>
+    <p class="foot__mark display" aria-hidden="true" data-wght>Earth Now</p>
+    <div class="foot__small">
+      <p>&copy; 2026 <a class="link" href="https://hensobo.com">Henning Sobota</a>。与 NASA、EUMETSAT 及 Apple 无隶属关系。Mac 和 macOS 是 Apple Inc. 的商标。</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
