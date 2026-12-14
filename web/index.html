@@ -1985,8 +1985,12 @@ const sunLoopMat = new THREE.ShaderMaterial({
           vec3 Nr = normalize(P - T * dot(P, T)), Br = cross(T, Nr);
           vFr = vec2(dot(sd, Nr), dot(sd, Br));
           vAl = 0.9 * prm.x / max(shp.w, 1e-5);
-          P += sd * (shp.w * (0.45 + 0.9 * up) * ts.y);
-          vThin = 1.0 - smoothstep(0.25, 0.6, shp.w / dist);   // dicht vor der Kamera kein Nebel über dem ganzen Bild
+          // Schaut man längs durch den Schlauch (Bogen läuft auf die Kamera zu), hat das Band keine sinnvolle
+          // Querrichtung mehr: Sie dreht sich von Stück zu Stück, und das Band zerfällt in Dreiecke, die von einem
+          // Punkt ausstrahlen. Dort wird es schmal und blendet aus.
+          float sinA = length(cross(T, toCam)) / dist;
+          P += sd * (shp.w * (0.45 + 0.9 * up) * ts.y * smoothstep(0.1, 0.75, sinA));
+          vThin = (1.0 - smoothstep(0.25, 0.6, shp.w / dist)) * smoothstep(0.4, 0.85, sinA);   // dicht vor der Kamera kein Nebel über dem ganzen Bild
         }
       }
       gl_Position = projectionMatrix * modelViewMatrix * vec4(P, 1.0);
