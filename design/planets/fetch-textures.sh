@@ -11,7 +11,7 @@ OUT=web/textures/planets
 BASE=https://www.solarsystemscope.com/textures/download
 mkdir -p "$OUT" build/textures
 
-# name in the app   candidates on solarsystemscope.com (best first)   target width
+# name in the app   candidates on solarsystemscope.com (best first)   largest width (never enlarged)
 while read -r name candidates width; do
   got=""
   for c in ${candidates//,/ }; do
@@ -20,18 +20,18 @@ while read -r name candidates width; do
   done
   [[ -n "$got" ]] || { echo "No source for $name"; exit 1; }
   if [[ "$name" == *.png ]]; then
-    convert "build/textures/$got" -resize "${width}x" -strip "$OUT/$name"
+    convert "build/textures/$got" -resize "${width}x>" -strip "$OUT/$name"
   else
-    convert "build/textures/$got" -resize "${width}x" -strip -sampling-factor 4:2:0 -quality 86 -interlace JPEG "$OUT/$name"
+    convert "build/textures/$got" -resize "${width}x>" -strip -sampling-factor 4:2:0 -quality 86 -interlace JPEG "$OUT/$name"
   fi
   echo "$name <- $got ($(identify -format '%wx%h' "$OUT/$name"), $(du -h "$OUT/$name" | cut -f1))"
 done <<'EOF'
-mercury.jpg  8k_mercury.jpg,2k_mercury.jpg                         4096
-venus.jpg    4k_venus_atmosphere.jpg,2k_venus_atmosphere.jpg       2048
-moon.jpg     8k_moon.jpg,2k_moon.jpg                               4096
-mars.jpg     8k_mars.jpg,2k_mars.jpg                               4096
-jupiter.jpg  8k_jupiter.jpg,2k_jupiter.jpg                         4096
-saturn.jpg   8k_saturn.jpg,2k_saturn.jpg                           4096
+mercury.jpg  8k_mercury.jpg,2k_mercury.jpg                         8192
+venus.jpg    4k_venus_atmosphere.jpg,2k_venus_atmosphere.jpg       4096
+moon.jpg     8k_moon.jpg,2k_moon.jpg                               8192
+mars.jpg     8k_mars.jpg,2k_mars.jpg                               8192
+jupiter.jpg  8k_jupiter.jpg,2k_jupiter.jpg                         8192
+saturn.jpg   8k_saturn.jpg,2k_saturn.jpg                           8192
 saturn-ring.png 8k_saturn_ring_alpha.png,2k_saturn_ring_alpha.png  2048
 uranus.jpg   2k_uranus.jpg                                         2048
 neptune.jpg  2k_neptune.jpg                                        2048
