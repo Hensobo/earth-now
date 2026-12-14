@@ -71,7 +71,7 @@ where the big storms are. It's calm, it's real, and it barely touches your batte
   second); covered or sleeping screens pause completely.
 - 🖥️ **Every display, every Space** – below your desktop icons, clicks go straight through.
 - ⚙️ **Menu bar app** with a settings window and live preview, and **Open at Login**.
-- 🇬🇧 🇩🇪 🇨🇳 English, German and Simplified Chinese (the texts new in 1.1 are still in English there).
+- 🇬🇧 🇩🇪 🇨🇳 English, German and Simplified Chinese.
 
 ## Screenshots
 
