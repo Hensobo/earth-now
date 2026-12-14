@@ -207,22 +207,22 @@ export function heliocentricLongitude(name, date) {
 
 // Display data per body. radius = scale relative to the view (Saturn shrinks so its rings fit).
 export const BODIES = {
-  sun:     { name: { en: 'Sun', de: 'Sonne' }, fit: 1 },
-  earth:   { name: { en: 'Earth', de: 'Erde' } },
-  moon:    { name: { en: 'Moon', de: 'Mond' }, map: 'moon.jpg', fit: 1, ambient: [0.0045, 0.006, 0.009], rough: 0.55 },
-  mercury: { name: { en: 'Mercury', de: 'Merkur' }, map: 'mercury.jpg', fit: 1, ambient: [0.0006, 0.0006, 0.0007], rough: 0.55 },
-  venus:   { name: { en: 'Venus', de: 'Venus' }, map: 'venus.jpg', fit: 1, ambient: [0.0006, 0.0006, 0.0007], rough: 0.85,
+  sun:     { name: { en: 'Sun', de: 'Sonne', zh: '太阳' }, fit: 1 },
+  earth:   { name: { en: 'Earth', de: 'Erde', zh: '地球' } },
+  moon:    { name: { en: 'Moon', de: 'Mond', zh: '月球' }, map: 'moon.jpg', fit: 1, ambient: [0.0045, 0.006, 0.009], rough: 0.55 },
+  mercury: { name: { en: 'Mercury', de: 'Merkur', zh: '水星' }, map: 'mercury.jpg', fit: 1, ambient: [0.0006, 0.0006, 0.0007], rough: 0.55 },
+  venus:   { name: { en: 'Venus', de: 'Venus', zh: '金星' }, map: 'venus.jpg', fit: 1, ambient: [0.0006, 0.0006, 0.0007], rough: 0.85,
              halo: [1.0, 0.86, 0.6], haloAmt: 0.9, haloH: 0.006 },
-  mars:    { name: { en: 'Mars', de: 'Mars' }, map: 'mars.jpg', fit: 1, ambient: [0.0006, 0.0006, 0.0007], rough: 0.7,
+  mars:    { name: { en: 'Mars', de: 'Mars', zh: '火星' }, map: 'mars.jpg', fit: 1, ambient: [0.0006, 0.0006, 0.0007], rough: 0.7,
              halo: [1.0, 0.62, 0.45], haloAmt: 0.35, haloH: 0.0035 },
-  jupiter: { name: { en: 'Jupiter', de: 'Jupiter' }, map: 'jupiter.jpg', fit: 1, ambient: [0.0006, 0.0006, 0.0007], rough: 0.85,
+  jupiter: { name: { en: 'Jupiter', de: 'Jupiter', zh: '木星' }, map: 'jupiter.jpg', fit: 1, ambient: [0.0006, 0.0006, 0.0007], rough: 0.85,
              halo: [1.0, 0.92, 0.8], haloAmt: 0.35, haloH: 0.004 },
-  saturn:  { name: { en: 'Saturn', de: 'Saturn' }, map: 'saturn.jpg', fit: 0.5, ambient: [0.0006, 0.0006, 0.0007], rough: 0.85,
+  saturn:  { name: { en: 'Saturn', de: 'Saturn', zh: '土星' }, map: 'saturn.jpg', fit: 0.5, ambient: [0.0006, 0.0006, 0.0007], rough: 0.85,
              halo: [1.0, 0.9, 0.7], haloAmt: 0.3, haloH: 0.004, ring: { map: 'saturn-ring.png', inner: 1.22, outer: 2.32 } },
-  uranus:  { name: { en: 'Uranus', de: 'Uranus' }, map: 'uranus.jpg', fit: 1, ambient: [0.0006, 0.0006, 0.0007], rough: 0.9,
+  uranus:  { name: { en: 'Uranus', de: 'Uranus', zh: '天王星' }, map: 'uranus.jpg', fit: 1, ambient: [0.0006, 0.0006, 0.0007], rough: 0.9,
              halo: [0.6, 0.92, 1.0], haloAmt: 0.6, haloH: 0.006 },
-  neptune: { name: { en: 'Neptune', de: 'Neptun' }, map: 'neptune.jpg', fit: 1, ambient: [0.0006, 0.0006, 0.0007], rough: 0.9,
+  neptune: { name: { en: 'Neptune', de: 'Neptun', zh: '海王星' }, map: 'neptune.jpg', fit: 1, ambient: [0.0006, 0.0006, 0.0007], rough: 0.9,
              halo: [0.45, 0.62, 1.0], haloAmt: 0.6, haloH: 0.006 },
   // New Horizons flew past once, in July 2015. Where the map is black, nobody has seen Pluto yet.
-  pluto:   { name: { en: 'Pluto', de: 'Pluto' }, map: 'pluto.jpg', fit: 1, ambient: [0.0006, 0.0006, 0.0007], rough: 0.7 },
+  pluto:   { name: { en: 'Pluto', de: 'Pluto', zh: '冥王星' }, map: 'pluto.jpg', fit: 1, ambient: [0.0006, 0.0006, 0.0007], rough: 0.7 },
 };

@@ -644,9 +644,9 @@ function loadLiveClouds() {
     const check = liveCloudsPlausible(t.image);
     if (!check.ok && P.get('cloudcheck') !== '0') {   // cloudcheck=0: nur zum Testen, zeigt auch eine abgelehnte Karte
       console.warn(`live clouds rejected: mean ${check.mean.toFixed(2)}, land correlation ${check.corr.toFixed(2)}`);
-      t.dispose();  // eine frühere, gute Karte bleibt stehen; sonst statische Wolken
+      t.dispose();
       liveCloudRetryAt = Date.now() + 50 * 60 * 1000;  // vor der nächsten stündlichen Abfrage
-      applyCloudMode();
+      loadEumetsatClouds(res);   // zweite Quelle; klappt auch die nicht, bleibt eine frühere Karte stehen, sonst statische Wolken
       return;
     }
     liveCloudFailures = 0;
@@ -658,11 +658,162 @@ function loadLiveClouds() {
     liveCloudRes = res;
     applyCloudMode();
   }, undefined, () => {
-    liveCloudLoading = false;
     liveCloudFailures++;
     liveCloudRetryAt = Date.now() + Math.min(60, 2 ** (liveCloudFailures - 1)) * 60 * 1000;
-    applyCloudMode();  // zeigt statische Wolken; neuer Versuch erst nach liveCloudRetryAt
+    loadEumetsatClouds(res);   // zweite Quelle; sonst statische Wolken, neuer Versuch erst nach liveCloudRetryAt
   });
+}
+// Zweite Quelle, wenn die erste ausfällt oder eine fehlerhafte Karte liefert: die weltweite Wolkenkarte von
+// EUMETSAT im Infrarot (dieselben Satellitendaten, aus denen die erste Quelle ihre Karte baut), direkt vom
+// öffentlichen Kartendienst. Kleiner (2048×1024) und nur aus dem Infrarot gerechnet: gröber, und tiefe Wolken
+// wirken dünner als sie sind. Aber es sind die echten Wolken von jetzt statt eines festen Bildes.
+// Höchstens ein Abruf je 3 Stunden (gleicher Parameter → Browser-Cache), um den Dienst nicht zu belasten.
+const eumetsatCloudsUrl = (layer = 'worldcloudmap_ir108') => `https://view.eumetsat.int/geoserver/ows?service=WMS&request=GetMap&version=1.3.0&layers=mumi:${layer}` +
+  `&styles=&format=image/png&crs=EPSG:4326&bbox=-90,-180,90,180&width=2048&height=1024&t=${Math.floor(Date.now() / 1.08e7)}`;
+// Infrarotbild → Wolkenkarte im Format der ersten Quelle (Deckkraft = Wolke).
+// Im Infrarot ist hell = kalt. Wolken sind kälter als der Boden darunter, aber wie warm der Boden ist, hängt vom
+// Ort ab (Tropen, Winterkontinent, Wüste bei Tag oder Nacht). Ein fester Schwellwert legte deshalb einen Schleier
+// über alles Kühle. Stattdessen wird der wolkenfreie Wert aus dem Bild selbst geschätzt: je 10°-Feld, getrennt
+// für Land und Meer, das kälteste der wärmsten 10 % im Umkreis von 30°. Was deutlich kälter ist, ist Wolke.
+// Grenzen: Liegt ein Gebiet von mehr als 30° ganz unter Wolken, wird sie dort zu dünn gezeigt; tiefe Wolken, die
+// kaum kälter sind als der Boden, bleiben dünn.
+// Tiefe Wolken (Hochnebel, graue Decke) sind kaum kälter als der Boden und im Infrarot fast unsichtbar. Wo es
+// Tag ist, hilft das Bild im sichtbaren Licht (vis, nur der Bereich der Meteosat-Satelliten: Europa, Afrika,
+// Atlantik, Indischer Ozean): Was dort hell und farblos ist, ist Wolke. Schnee und Eiswolken sind in dem Bild
+// türkis und zählen hier nicht; Eiswolken sind kalt und stehen schon im Infrarot. Nachts und außerhalb dieses
+// Bereichs bleibt es beim Infrarot. Sonnenreflexe auf dem Meer können als Wolke durchgehen.
+// An den Polen sieht kein Wettersatellit hin (dort ist das Bild weiß): Wie bei der ersten Quelle wird das
+// oberste und unterste Achtel mit dem gespiegelten Nachbarstreifen gefüllt.
+function cloudsFromInfrared(img, vis) {
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const im = g.getImageData(0, 0, W, H), d = im.data;
+  // Landmaske in 1°-Feldern: Anteil Meer 0…1 (ohne Maske gilt alles als Meer)
+  const MW = 360, MH = 180, sea = new Float32Array(MW * MH).fill(1);
+  if (specTex.image?.width) {
+    const mc = document.createElement('canvas');
+    mc.width = MW; mc.height = MH;
+    const mx = mc.getContext('2d', { willReadFrequently: true });
+    mx.drawImage(specTex.image, 0, 0, MW, MH);
+    const m = mx.getImageData(0, 0, MW, MH).data;
+    for (let i = 0; i < MW * MH; i++) sea[i] = m[i * 4] / 255;
+  }
+  // Häufigkeiten der Rohwerte je 10°-Feld, Land und Meer getrennt
+  const CW = 36, CH = 18, hist = new Uint32Array(CW * CH * 2 * 256);
+  for (let y = 0; y < H; y += 2) {
+    const my = Math.min(MH - 1, (y / H * MH) | 0), cy = Math.min(CH - 1, (y / H * CH) | 0);
+    for (let x = 0; x < W; x += 2) {
+      const v = d[(y * W + x) * 4];
+      if (v >= 254) continue;   // keine Daten
+      const land = sea[my * MW + Math.min(MW - 1, (x / W * MW) | 0)] < 0.5 ? 1 : 0;
+      hist[(((cy * CW + Math.min(CW - 1, (x / W * CW) | 0)) * 2 + land) << 8) + v]++;
+    }
+  }
+  // Wolkenfreier Wert je Feld: 10. Perzentil über das Feld und seine acht Nachbarn
+  const base = new Float32Array(CW * CH * 2), sum = new Uint32Array(256);
+  for (let cy = 0; cy < CH; cy++) for (let cx = 0; cx < CW; cx++) for (let t = 0; t < 2; t++) {
+    sum.fill(0);
+    let n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const yy = Math.min(CH - 1, Math.max(0, cy + dy)), xx = (cx + dx + CW) % CW, o = ((yy * CW + xx) * 2 + t) << 8;
+      for (let v = 0; v < 256; v++) { sum[v] += hist[o + v]; n += hist[o + v]; }
+    }
+    let p = NaN;
+    if (n >= 300) { let acc = 0; for (let v = 0; v < 256; v++) { acc += sum[v]; if (acc >= n * 0.1) { p = v; break; } } }
+    base[(cy * CW + cx) * 2 + t] = p;
+  }
+  for (let i = 0; i < CW * CH; i++) {
+    let s0 = base[i * 2], l0 = base[i * 2 + 1];
+    // Nahe am Meer darf das Land nur wenig kälter gelten als das Meer: Liegt eine geschlossene tiefe Wolkendecke
+    // über dem ganzen Land ringsum, hielte die Schätzung sonst die Wolkendecke für den Boden, und die Wolken
+    // hörten an der Küste auf. Preis: Klares, sehr kaltes Land an der Küste (Schnee, Frost) wirkt leicht bewölkt.
+    if (!isNaN(s0) && !isNaN(l0)) l0 = Math.min(l0, s0 + 8);
+    if (isNaN(s0)) s0 = isNaN(l0) ? 100 : l0;
+    if (isNaN(l0)) l0 = s0;
+    base[i * 2] = Math.min(135, Math.max(72, s0));
+    base[i * 2 + 1] = Math.min(175, Math.max(72, l0));
+  }
+  const curve = new Uint8ClampedArray(256);
+  for (let v = 0; v < 256; v++) curve[v] = 255 * Math.pow(v / 255, 0.75);
+  const cap = H >> 3, alpha = new Uint8ClampedArray(W * H);
+  for (let y = cap; y < H - cap; y++) {
+    const gy = Math.min(CH - 1.001, Math.max(0, y / H * CH - 0.5)), y0 = gy | 0, fy = gy - y0, y1 = Math.min(CH - 1, y0 + 1);
+    // Landmaske zwischen den 1°-Feldern weich überblenden, sonst stehen an den Küsten Klötze
+    const hy = Math.min(MH - 1.001, Math.max(0, y / H * MH - 0.5)), m0 = hy | 0, my = hy - m0, m1 = Math.min(MH - 1, m0 + 1);
+    for (let x = 0; x < W; x++) {
+      const gx = x / W * CW - 0.5 + CW, x0 = (gx | 0) % CW, fx = gx - (gx | 0), x1 = (x0 + 1) % CW;
+      const hx = x / W * MW - 0.5 + MW, n0 = (hx | 0) % MW, mx = hx - (hx | 0), n1 = (n0 + 1) % MW;
+      const s = (sea[m0 * MW + n0] * (1 - mx) + sea[m0 * MW + n1] * mx) * (1 - my) + (sea[m1 * MW + n0] * (1 - mx) + sea[m1 * MW + n1] * mx) * my;
+      const at = (t) => (base[(y0 * CW + x0) * 2 + t] * (1 - fx) + base[(y0 * CW + x1) * 2 + t] * fx) * (1 - fy)
+                      + (base[(y1 * CW + x0) * 2 + t] * (1 - fx) + base[(y1 * CW + x1) * 2 + t] * fx) * fy;
+      const b = at(0) * s + at(1) * (1 - s);
+      alpha[y * W + x] = curve[Math.min(255, Math.max(0, (d[(y * W + x) * 4] - b - 6) / 72 * 255)) | 0];
+    }
+  }
+  if (vis && (vis.naturalWidth || vis.width) === W && (vis.naturalHeight || vis.height) === H) {
+    const vc = document.createElement('canvas');
+    vc.width = W; vc.height = H;
+    const vx = vc.getContext('2d', { willReadFrequently: true });
+    vx.drawImage(vis, 0, 0);
+    const v = vx.getImageData(0, 0, W, H).data;
+    const bright = new Uint8ClampedArray(256);
+    for (let k = 0; k < 256; k++) bright[k] = 255 * Math.pow(Math.min(1, Math.max(0, (k - 80) / 110)), 0.8);
+    for (let y = cap; y < H - cap; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4, r = v[i], gg = v[i + 1], b = v[i + 2];
+      const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+      if (v[i + 3] > 200 && mx - mn < 25 && mx <= 252 && bright[mx] > alpha[y * W + x]) alpha[y * W + x] = bright[mx];
+    }
+  }
+  for (let y = 0; y < H; y++) {
+    const src = y < cap ? 2 * cap - 1 - y : y >= H - cap ? 2 * (H - cap) - 1 - y : y;
+    for (let x = 0; x < W; x++) {
+      const a = alpha[src * W + x], i = (y * W + x) * 4;
+      d[i] = d[i + 1] = d[i + 2] = 128 + (a >> 1);
+      d[i + 3] = a;
+    }
+  }
+  g.putImageData(im, 0, 0);
+  return c;
+}
+function loadEumetsatClouds(res) {
+  const fail = (why) => {
+    if (why) console.warn('EUMETSAT clouds: ' + why);
+    liveCloudLoading = false;
+    applyCloudMode();
+  };
+  liveCloudLoading = true;
+  // Zwei Bilder: Infrarot (nötig) und sichtbares Licht (hilft am Tag; fehlt es, geht es ohne)
+  const img = new Image(), vis = new Image();
+  let visState = 0, irReady = false;   // visState: 0 lädt, 1 da, −1 fehlt
+  img.crossOrigin = vis.crossOrigin = 'anonymous';
+  img.onerror = () => fail('not available');
+  vis.onload = () => { visState = 1; if (irReady) build(); };
+  vis.onerror = () => { visState = -1; if (irReady) build(); };
+  img.onload = () => { irReady = true; if (visState !== 0) build(); };
+  setTimeout(() => { if (visState === 0) { visState = -1; if (irReady) build(); } }, 30000);
+  let built = false;
+  const build = () => {
+    if (built) return;
+    built = true;
+    try {
+      if (img.naturalWidth !== 2048 || img.naturalHeight !== 1024) return fail('unexpected size');
+      const c = cloudsFromInfrared(img, visState === 1 ? vis : null), check = liveCloudsPlausible(c);
+      if (!check.ok) return fail(`rejected: mean ${check.mean.toFixed(2)}, land correlation ${check.corr.toFixed(2)}`);
+      const t = new THREE.CanvasTexture(c);
+      t.anisotropy = maxAniso;
+      t.wrapS = THREE.RepeatWrapping;
+      liveCloudTex?.dispose();
+      liveCloudTex = t;
+      liveCloudRes = res;   // gilt für die verlangte Auflösung, sonst würde sofort neu geladen
+      console.warn(`live clouds: using EUMETSAT directly (${visState === 1 ? 'infrared + visible' : 'infrared only'}, mean ${check.mean.toFixed(2)}, land correlation ${check.corr.toFixed(2)})`);
+      fail('');
+    } catch (e) { fail(String(e)); }
+  };
+  img.src = eumetsatCloudsUrl();
+  vis.src = eumetsatCloudsUrl('wideareacoverage_rgb_natural');
 }
 function applyCloudMode() {
   clouds.visible = cfg.clouds !== 'off';
@@ -670,8 +821,20 @@ function applyCloudMode() {
   if (cfg.clouds === 'live' && (!liveCloudTex || liveCloudRes !== wantedCloudRes())) loadLiveClouds();
   if (cfg.clouds === 'off') setCloudTex(emptyTex);
   else setCloudTex(cfg.clouds === 'live' && liveCloudTex ? liveCloudTex : staticClouds());
+  reportClouds();
 }
 const liveCloudsActive = () => cfg.clouds === 'live' && !!liveCloudTex;
+// Live gewählt, aber keine brauchbare Live-Karte da (Quelle fehlerhaft oder nicht erreichbar): Dann laufen die
+// statischen Ersatzwolken. Die App erfährt das und sagt es in den Einstellungen, sonst hielte man sie für echt.
+const liveCloudsDown = () => cfg.clouds === 'live' && !liveCloudTex && !liveCloudLoading;
+let cloudsReported = '';
+function reportClouds() {
+  if ((BODIES[cfg.body] ? cfg.body : 'earth') !== 'earth') return;   // auf anderen Körpern wird gar nicht geladen
+  const st = liveCloudsDown() ? 'clouds:fallback' : 'clouds:ok';
+  if (st === cloudsReported) return;
+  cloudsReported = st;
+  try { window.webkit?.messageHandlers?.status?.postMessage(st); } catch (e) { /* im Browser gibt es die App nicht */ }
+}
 setInterval(loadLiveClouds, 60 * 60 * 1000);
 
 // --- Atmosphäre (Glow um die Erde) ---------------------------------------
@@ -1653,14 +1816,16 @@ function updateNextPass(date) {
   nextPassKey = key; nextPassAt = date.getTime();
   nextPass = iss.nextVisiblePass(cfg.lat, cfg.lon, date, (t, out) => { const s = subsolarPoint(t); return latLonToVec(s.lat, s.lon, out); });
 }
-function passText(date, de) {
+function passText(date, lang) {
+  const zh = lang === 'zh', de = lang === 'de';
   if (!nextPass) return '';
   const mins = Math.round((nextPass.start - date) / 60000);
-  const when = mins <= 0 ? (de ? 'jetzt' : 'now')
-    : mins < 60 ? (de ? `in ${mins} min` : `in ${mins} min`)
-    : nextPass.start.toLocaleString(de ? 'de-DE' : 'en-GB', nextPass.start.toDateString() === date.toDateString()
+  const when = mins <= 0 ? (zh ? '现在' : de ? 'jetzt' : 'now')
+    : mins < 60 ? (zh ? `${mins} 分钟后` : de ? `in ${mins} min` : `in ${mins} min`)
+    : nextPass.start.toLocaleString(zh ? 'zh-CN' : de ? 'de-DE' : 'en-GB', nextPass.start.toDateString() === date.toDateString()
         ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-  return de ? `  ·  ISS sichtbar über ${cfg.place || 'deinem Ort'}: ${when}, bis ${Math.round(nextPass.maxElevation)}° hoch`
+  return zh ? `  ·  从${cfg.place || '你的位置'}可见国际空间站：${when}，最高 ${Math.round(nextPass.maxElevation)}°`
+            : de ? `  ·  ISS sichtbar über ${cfg.place || 'deinem Ort'}: ${when}, bis ${Math.round(nextPass.maxElevation)}° hoch`
             : `  ·  ISS visible from ${cfg.place || 'your place'}: ${when}, up to ${Math.round(nextPass.maxElevation)}° high`;
 }
 
@@ -3019,31 +3184,34 @@ function frame() {
     const lang = navigator.language.toLowerCase();
     const zh = lang.startsWith('zh');
     const de = !zh && lang.startsWith('de');
-    const body = shownBody === 'earth' ? '' : BODIES[shownBody].name[de ? 'de' : 'en'] +
-      (shownBody !== 'sun' ? '' : cfg.sun3d ? (sdoState === 'ok' ? (de ? ' (aktive Regionen der Erdseite: NASA SDO)' : ' (active regions on the Earth side: NASA SDO)') : '') : sdoLive ? (de ? ' (Live-Bild: NASA SDO)' : ' (live image: NASA SDO)') : '') + '  ·  ';
+    const nf = zh ? 'zh-CN' : de ? 'de-DE' : 'en-GB';
+    const body = shownBody === 'earth' ? '' : BODIES[shownBody].name[zh ? 'zh' : de ? 'de' : 'en'] +
+      (shownBody !== 'sun' ? '' : cfg.sun3d ? (sdoState === 'ok' ? (zh ? '（朝向地球一侧的活动区：NASA SDO）' : de ? ' (aktive Regionen der Erdseite: NASA SDO)' : ' (active regions on the Earth side: NASA SDO)') : '') : sdoLive ? (zh ? '（实时图像：NASA SDO）' : de ? ' (Live-Bild: NASA SDO)' : ' (live image: NASA SDO)') : '') + '  ·  ';
     const dist = st.earthDistance
-      ? `  ·  ${st.earthDistance < 0.02 ? Math.round(st.earthDistance * 149597871).toLocaleString(de ? 'de-DE' : 'en-GB') + ' km'
-                                        : st.earthDistance.toFixed(2).replace('.', de ? ',' : '.') + (de ? ' AE' : ' AU')}${de ? ' von der Erde' : ' from Earth'}`
+      ? `  ·  ${zh ? '距地球 ' : ''}${st.earthDistance < 0.02 ? Math.round(st.earthDistance * 149597871).toLocaleString(nf) + ' km'
+                                        : st.earthDistance.toFixed(2).replace('.', de ? ',' : '.') + (zh ? ' 天文单位' : de ? ' AE' : ' AU')}${zh ? '' : de ? ' von der Erde' : ' from Earth'}`
       : '';
     if (issMode()) {
-      hud.textContent = `ISS  ·  ${Math.round(iss.alt)} km  ·  ${Math.round(iss.speed).toLocaleString(de ? 'de-DE' : 'en-GB')} km/h  ·  ` +
-        (de ? 'über ' : 'over ') + `${fmtCoord(iss.lat, 'N', 'S')}, ${fmtCoord(iss.lon, de ? 'O' : 'E', 'W')}` +
-        (iss.inShadow ? (de ? '  ·  im Erdschatten' : '  ·  in Earth\'s shadow') : '') +
-        (iss.live ? '' : (de ? '  ·  Bahndaten offline' : '  ·  offline orbit data'));
+      hud.textContent = `ISS  ·  ${Math.round(iss.alt)} km  ·  ${Math.round(iss.speed).toLocaleString(nf)} km/h  ·  ` +
+        (zh ? '位于 ' : de ? 'über ' : 'over ') + `${fmtCoord(iss.lat, 'N', 'S')}, ${fmtCoord(iss.lon, zh ? 'E' : de ? 'O' : 'E', 'W')}` +
+        (iss.inShadow ? (zh ? '  ·  位于地球阴影中' : de ? '  ·  im Erdschatten' : '  ·  in Earth\'s shadow') : '') +
+        (iss.live ? '' : (zh ? '  ·  轨道数据离线' : de ? '  ·  Bahndaten offline' : '  ·  offline orbit data'));
     } else
     hud.textContent = body + (cfg.place && shownBody !== 'sun' ? cfg.place + '  ·  ' : '') +
-      date.toLocaleString(zh ? 'zh-CN' : de ? 'de-DE' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) +
+      date.toLocaleString(nf, { dateStyle: 'medium', timeStyle: 'short' }) +
       (shownBody === 'sun' ? '' : zh ? `  ·  太阳直射点 ${fmtCoord(sun.lat, 'N', 'S')}, ${fmtCoord(sun.lon, 'E', 'W')}` : de ? `  ·  Sonne im Zenit über ${fmtCoord(sun.lat, 'N', 'S')}, ${fmtCoord(sun.lon, 'O', 'W')}`
           : `  ·  Sun overhead at ${fmtCoord(sun.lat, 'N', 'S')}, ${fmtCoord(sun.lon, 'E', 'W')}`) +
-      dist + (litFromEarth < 0.06 ? (de ? `  ·  steht fast genau zwischen Erde und Sonne – wir sehen die Nachtseite (${(litFromEarth * 100).toFixed(1).replace('.', ',')} % beleuchtet)`
+      dist + (litFromEarth < 0.06 ? (zh ? `  ·  几乎正好位于地球与太阳之间 —— 我们看到的是它的夜面（被照亮 ${(litFromEarth * 100).toFixed(1)}%）`
+                                          : de ? `  ·  steht fast genau zwischen Erde und Sonne – wir sehen die Nachtseite (${(litFromEarth * 100).toFixed(1).replace('.', ',')} % beleuchtet)`
                                           : `  ·  almost exactly between Earth and Sun – we see its night side (${(litFromEarth * 100).toFixed(1)} % lit)`) : '') +
-      (liveCloudsActive() ? (zh ? '  ·  实时云图' : de ? '  ·  Wolken live' : '  ·  Live clouds') : '') +
-      (shownBody === 'earth' && cfg.fx && kpLive ? `  ·  ${de ? 'Polarlicht-Aktivität' : 'Aurora activity'} Kp ${kp.toFixed(1)}` : '') +
-      (shownBody === 'earth' && cfg.iss ? (updateNextPass(date), passText(date, de)) : '') +
-      (eclipse === 'solar' && (shownBody === 'earth' || shownBody === 'moon') ? (de ? '  ·  Sonnenfinsternis im Gange' : '  ·  Solar eclipse in progress') : '') +
-      (eclipse === 'lunar' && (shownBody === 'earth' || shownBody === 'moon') ? (de ? '  ·  Mondfinsternis im Gange' : '  ·  Lunar eclipse in progress') : '') +
+      (shownBody === 'earth' && liveCloudsActive() ? (zh ?'  ·  实时云图' : de ? '  ·  Wolken live' : '  ·  Live clouds')
+        : shownBody === 'earth' && liveCloudsDown() ? (zh ? '  ·  实时云图暂不可用' : de ? '  ·  Live-Wolken gerade nicht verfügbar' : '  ·  Live clouds unavailable right now') : '') +
+      (shownBody === 'earth' && cfg.fx && kpLive ? `  ·  ${zh ? '极光活动' : de ? 'Polarlicht-Aktivität' : 'Aurora activity'} Kp ${kp.toFixed(1)}` : '') +
+      (shownBody === 'earth' && cfg.iss ? (updateNextPass(date), passText(date, zh ? 'zh' : de ? 'de' : 'en')) : '') +
+      (eclipse === 'solar' && (shownBody === 'earth' || shownBody === 'moon') ? (zh ? '  ·  日食进行中' : de ? '  ·  Sonnenfinsternis im Gange' : '  ·  Solar eclipse in progress') : '') +
+      (eclipse === 'lunar' && (shownBody === 'earth' || shownBody === 'moon') ? (zh ? '  ·  月食进行中' : de ? '  ·  Mondfinsternis im Gange' : '  ·  Lunar eclipse in progress') : '') +
       (shownBody === 'earth' && cfg.motion === 'earth-moon'
-        ? `  ·  ${de ? 'Mond' : 'Moon'} ${Math.round(moonNow.length() * 6378.137).toLocaleString(de ? 'de-DE' : 'en-GB')} km`
+        ? `  ·  ${zh ? '月球' : de ? 'Mond' : 'Moon'} ${Math.round(moonNow.length() * 6378.137).toLocaleString(nf)} km`
         : '');
   }
   updateStars(date);

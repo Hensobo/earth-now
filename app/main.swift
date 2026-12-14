@@ -480,6 +480,8 @@ final class Store: ObservableObject {
     private let d = UserDefaults.standard
 
     @Published var config: EarthConfig { didSet { save("config", config) } }
+    /// Live clouds are chosen but the source delivers nothing usable: the renderer shows static clouds meanwhile.
+    @Published var liveCloudsDown = false
     @Published var customViews: [ViewPreset] { didSet { save("customViews", customViews) } }
     @Published var recentPlaces: [Place] { didSet { save("recentPlaces", recentPlaces) } }
     /// Last place per planet, so switching back returns to where you were
@@ -647,6 +649,16 @@ final class JSLogger: NSObject, WKScriptMessageHandler {
     }
 }
 
+/// The renderer reports states the settings should show, e.g. that live clouds are not available right now.
+final class WebStatus: NSObject, WKScriptMessageHandler {
+    static let shared = WebStatus()
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard let s = m.body as? String else { return }
+        if s == "clouds:fallback" { Store.shared.liveCloudsDown = true }
+        if s == "clouds:ok" { Store.shared.liveCloudsDown = false }
+    }
+}
+
 /// All Earth views (desktop windows + preview) – they receive changes live.
 final class EarthViews {
     static let shared = EarthViews()
@@ -668,6 +680,7 @@ final class EarthViews {
         conf.setURLSchemeHandler(BundleSchemeHandler(root: webRoot), forURLScheme: "earth")
         let ucc = conf.userContentController
         ucc.add(JSLogger.shared, name: "log")
+        ucc.add(WebStatus.shared, name: "status")
         // Debug/screenshots: EARTHNOW_TIME=2026-06-21T15:00:00Z starts the simulation at that moment
         let startTime = ProcessInfo.processInfo.environment["EARTHNOW_TIME"].map { "window.__startTime = \"\($0)\";" } ?? ""
         ucc.addUserScript(WKUserScript(source: """
@@ -1031,6 +1044,10 @@ struct SettingsView: View {
                 ForEach(CloudMode.allCases) { Text($0.title).tag($0) }
             } label: { row(L("Clouds"), "cloud.fill", .cyan) }
             .pickerStyle(.segmented)
+            if store.config.clouds == .live && store.liveCloudsDown {
+                Label(L("Live clouds are not available right now. Showing static clouds until they are back."), systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            }
             Toggle(isOn: $store.config.iss) { row(L("Show the ISS (live position)"), "dot.radiowaves.up.forward", .gray) }
             if store.config.iss { Toggle(isOn: $store.config.issPath) { row(L("Show its orbit"), "circle.dashed", .gray) } }
             Toggle(isOn: $store.config.skyLabels) { row(L("Show constellations & deep-sky objects"), "sparkles", .indigo) }
