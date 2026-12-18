@@ -580,9 +580,10 @@ final class Store: ObservableObject {
     }
     var canPin: Bool { config.pins.count < Pin.limit }
 
-    func pin(_ p: Place) {
+    /// `name`: a name of one's own (a friend, anything); without it the marker carries the name of the place.
+    func pin(_ p: Place, name: String? = nil) {
         guard canPin, !isPinned(lat: p.lat, lon: p.lon) else { return }
-        config.pins.append(Pin(name: p.name, lat: p.lat, lon: p.lon, tz: p.tz, place: p.name))
+        config.pins.append(Pin(name: name ?? p.name, lat: p.lat, lon: p.lon, tz: p.tz, place: p.name))
         config.showPins = true
     }
 
@@ -859,6 +860,7 @@ final class SettingsUIState: ObservableObject {
     @Published var newViewName = ""
     /// The search field for a new marker is open
     @Published var addingPin = false
+    @Published var newPinName = ""
     /// Debug/CI: EARTHNOW_SETTINGS_TAB=<name> opens that page; EARTHNOW_SETTINGS_SCROLL=bottom opens "Display",
     /// which used to be the end of the long list.
     @Published var tab: SettingsTab = {
@@ -873,7 +875,8 @@ struct SettingsView: View {
     @StateObject var search = PlaceSearch()
     /// The search under "Markers", separate from the one for the main place
     @StateObject var pinSearch = PlaceSearch()
-    @FocusState private var addFocused: Bool
+    private enum AddField { case name, place }
+    @FocusState private var addFocus: AddField?
     @StateObject var ui = SettingsUIState()
 
     var body: some View {
@@ -1115,7 +1118,7 @@ struct SettingsView: View {
                         set: { name in
                             if let i = store.config.pins.firstIndex(where: { $0.id == p.id }) { store.config.pins[i].name = name }
                         }), prompt: Text(p.place ?? L("Name")))
-                        .textFieldStyle(.plain).labelsHidden()
+                        .textFieldStyle(.roundedBorder).labelsHidden()
                     TimelineView(.everyMinute) { ctx in
                         Text(pinDetail(p, ctx.date)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
                     }
@@ -1124,27 +1127,36 @@ struct SettingsView: View {
                 }
             }
             if ui.addingPin {
+                // A new marker: a name of one's own (free text) and where it is
                 HStack {
-                    TextField(L("Search Place"), text: $pinSearch.query, prompt: Text(L("Search for a city, country or address…")))
-                        .textFieldStyle(.roundedBorder).labelsHidden().focused($addFocused)
+                    TextField(L("Name"), text: $ui.newPinName, prompt: Text(L("Name, such as a friend's (optional)")))
+                        .textFieldStyle(.roundedBorder).labelsHidden().focused($addFocus, equals: .name)
+                        .onSubmit { addFocus = .place }
                         .onExitCommand { stopAdding() }
                     Button(L("Cancel")) { stopAdding() }
                 }
+                TextField(L("Search Place"), text: $pinSearch.query, prompt: Text(L("Where? Search for a city or address…")))
+                    .textFieldStyle(.roundedBorder).labelsHidden().focused($addFocus, equals: .place)
+                    .onExitCommand { stopAdding() }
                 ForEach(pinSearch.results, id: \.self) { r in
-                    searchResult(r) { pinSearch.resolve(r) { store.pin($0); stopAdding() } }
+                    searchResult(r) {
+                        let name = ui.newPinName.trimmingCharacters(in: .whitespaces)
+                        pinSearch.resolve(r) { store.pin($0, name: name.isEmpty ? nil : name); stopAdding() }
+                    }
                 }
             } else {
-                Button { ui.addingPin = true; addFocused = true } label: { Label(L("Add Place…"), systemImage: "plus.circle.fill") }
+                Button { ui.addingPin = true; addFocus = .name } label: { Label(L("Add Marker…"), systemImage: "plus.circle.fill") }
                     .buttonStyle(.borderless).disabled(!store.canPin)
             }
         } header: { Text(L("Markers")) } footer: {
-            Text(String(format: L("Each marker shows its name and local time on the globe. They don't change the view. Up to %d markers."), Pin.limit))
+            Text(String(format: L("Each marker shows a name of your choice and the local time on the globe. Markers don't change the view. Up to %d markers."), Pin.limit))
                 .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     private func stopAdding() {
         ui.addingPin = false
+        ui.newPinName = ""
         pinSearch.query = ""
     }
 

@@ -174,5 +174,7 @@
 "Marker Set" = "Marker gesetzt";
 "Markers" = "Marker";
 "Show Markers on the Globe" = "Marker auf der Erde zeigen";
-"Add Place…" = "Ort hinzufügen …";
-"Each marker shows its name and local time on the globe. They don't change the view. Up to %d markers." = "Jeder Marker zeigt seinen Namen und die Ortszeit auf der Erde. Die Ansicht ändern sie nicht. Bis zu %d Marker.";
+"Name, such as a friend's (optional)" = "Name, etwa von Freunden (optional)";
+"Where? Search for a city or address…" = "Wo? Stadt oder Adresse suchen …";
+"Add Marker…" = "Marker hinzufügen …";
+"Each marker shows a name of your choice and the local time on the globe. Markers don't change the view. Up to %d markers." = "Jeder Marker zeigt einen Namen deiner Wahl und die Ortszeit auf der Erde. Die Ansicht ändern Marker nicht. Bis zu %d Marker.";

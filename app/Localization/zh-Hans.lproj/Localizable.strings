@@ -176,5 +176,7 @@
 "Marker Set" = "已添加标记";
 "Markers" = "标记";
 "Show Markers on the Globe" = "在地球上显示标记";
-"Add Place…" = "添加地点…";
-"Each marker shows its name and local time on the globe. They don't change the view. Up to %d markers." = "每个标记会在地球上显示名称和当地时间，不会改变视角。最多 %d 个标记。";
+"Name, such as a friend's (optional)" = "名称，例如朋友的名字（可选）";
+"Where? Search for a city or address…" = "在哪里？搜索城市或地址…";
+"Add Marker…" = "添加标记…";
+"Each marker shows a name of your choice and the local time on the globe. Markers don't change the view. Up to %d markers." = "每个标记会在地球上显示你自定的名称和当地时间，不会改变视角。最多 %d 个标记。";
