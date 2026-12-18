@@ -470,12 +470,11 @@ struct Pin: Codable, Identifiable, Equatable {
     /// A small sign in front of the name, one of `Pin.icons`; nil = none
     var icon: String?
 
-    /// The signs to choose from: the renderer's name, the matching SF Symbol and colour for the settings, and the title.
-    /// The colours match the round badges the renderer draws (web/index.html, .pin .badge).
-    static let icons: [(id: String, symbol: String, color: Color, title: String)] = [
-        ("heart", "heart.fill", .pink, L("Heart")), ("home", "house.fill", .blue, L("Home")), ("star", "star.fill", .yellow, L("Star")),
-        ("person", "person.fill", .indigo, L("Person")), ("people", "person.2.fill", .green, L("Family")), ("work", "briefcase.fill", .brown, L("Work")),
-        ("plane", "airplane", .cyan, L("Travel")), ("sun", "sun.max.fill", .orange, L("Holiday")),
+    /// The signs to choose from: the renderer's name, the matching SF Symbol for the settings, and the title
+    static let icons: [(id: String, symbol: String, title: String)] = [
+        ("heart", "heart.fill", L("Heart")), ("home", "house.fill", L("Home")), ("star", "star.fill", L("Star")),
+        ("person", "person.fill", L("Person")), ("people", "person.2.fill", L("Family")), ("work", "briefcase.fill", L("Work")),
+        ("plane", "airplane", L("Travel")), ("sun", "sun.max.fill", L("Holiday")),
     ]
 
     /// More than this and the globe turns into a list of labels
@@ -1083,7 +1082,7 @@ struct SettingsView: View {
                         }
                     } label: {
                         let icon = Pin.icons.first { $0.id == p.icon }
-                        Image(systemName: icon?.symbol ?? "circle.dotted").foregroundStyle(icon?.color ?? Color.secondary)
+                        Image(systemName: icon?.symbol ?? "circle.dotted").foregroundStyle(icon == nil ? Color.secondary : Color.primary)
                     }
                     .menuStyle(.borderlessButton).fixedSize().help(L("Icon"))
                     TextField(L("Name"), text: Binding(

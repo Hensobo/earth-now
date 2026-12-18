@@ -12,8 +12,8 @@
     font: 600 11px/1 -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: .08em;
     text-shadow: 0 1px 3px rgba(0,0,0,.9); white-space: nowrap;
   }
-  /* Angepinnte Orte im Stil von macOS: feiner Stiel vom Ort in den Himmel, oben ein rundes farbiges Zeichen
-     wie die Marker in Apple Karten, daneben Name und Ortszeit auf einer Kapsel aus Milchglas. */
+  /* Angepinnte Orte im Stil von macOS: feiner Stiel vom Ort in den Himmel, oben ein rundes Zeichen aus Milchglas,
+     daneben Name und Ortszeit auf einer Kapsel aus demselben Glas. Bewusst ohne Farbe. */
   #pins > svg { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; overflow: visible; }
   #pins line { stroke: #fff; stroke-width: 1; stroke-linecap: round; }
   #pins circle { fill: #fff; }
@@ -24,19 +24,12 @@
   }
   .pin.flip { flex-direction: row-reverse; }
   .pin .badge {
-    flex: none; width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-    background: linear-gradient(#a0a0a8, #7c7c84); box-shadow: 0 0 0 1px rgba(255,255,255,.85), 0 1px 4px rgba(0,0,0,.5);
+    flex: none; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: rgba(40,42,50,.42); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6);
+    box-shadow: inset 0 0 0 .5px rgba(255,255,255,.32), 0 1px 5px rgba(0,0,0,.28);
   }
-  .pin .badge svg { width: 11px; height: 11px; fill: #fff; }
-  .pin .badge.none { width: 8px; height: 8px; margin: 0 5px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.6); }
-  .pin .badge.heart { background: linear-gradient(#ff6482, #ff2d55); }
-  .pin .badge.home { background: linear-gradient(#409cff, #0a7aff); }
-  .pin .badge.star { background: linear-gradient(#ffd426, #f5a700); }
-  .pin .badge.person { background: linear-gradient(#7d7aff, #5856d6); }
-  .pin .badge.people { background: linear-gradient(#4cd964, #28b446); }
-  .pin .badge.work { background: linear-gradient(#b59469, #94744c); }
-  .pin .badge.plane { background: linear-gradient(#5ac8fa, #2aa6dc); }
-  .pin .badge.sun { background: linear-gradient(#ffb340, #ff8a00); }
+  .pin .badge svg { width: 11.5px; height: 11.5px; fill: rgba(255,255,255,.96); }
+  .pin .badge.none { width: 8px; height: 8px; margin: 0 6px; background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 1px 4px rgba(0,0,0,.6); }
   .pin .tag {
     height: 20px; line-height: 20px; padding: 0 8px; border-radius: 10px;
     background: rgba(40,42,50,.42); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6);
@@ -2003,7 +1996,7 @@ function placePins(date) {
     }
     q.tag.style.display = flip === null ? 'none' : 'block';
     q.el.classList.toggle('flip', flip === true);
-    q.el.style.transform = `translate(${(flip ? x + 9 - q.w : x - 9).toFixed(1)}px, ${(y - 11).toFixed(1)}px)`;
+    q.el.style.transform = `translate(${(flip ? x + 10 - q.w : x - 10).toFixed(1)}px, ${(y - 11).toFixed(1)}px)`;
   }
 }
 
