@@ -12,18 +12,37 @@
     font: 600 11px/1 -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: .08em;
     text-shadow: 0 1px 3px rgba(0,0,0,.9); white-space: nowrap;
   }
-  /* Angepinnte Orte: feiner Strich vom Ort in den Himmel, am Ende Zeichen, Name und Ortszeit (im Ton der Sternbilder) */
+  /* Angepinnte Orte im Stil von macOS: feiner Stiel vom Ort in den Himmel, oben ein rundes farbiges Zeichen
+     wie die Marker in Apple Karten, daneben Name und Ortszeit auf einer Kapsel aus Milchglas. */
   #pins > svg { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; overflow: visible; }
-  #pins line { stroke: rgb(196,214,255); stroke-width: 1.2; stroke-linecap: round; }
-  #pins circle { fill: rgb(214,227,255); }
+  #pins line { stroke: #fff; stroke-width: 1; stroke-linecap: round; }
+  #pins circle { fill: #fff; }
   .pin {
-    position: fixed; left: 0; top: 0; pointer-events: none; display: none; white-space: nowrap; height: 14px;
-    color: rgba(214,227,255,.95); font: 600 10.5px/14px -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", sans-serif;
-    letter-spacing: .11em; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 7px rgba(0,0,0,.75);
+    position: fixed; left: 0; top: 0; pointer-events: none; display: none; align-items: center; gap: 4px; height: 22px;
+    white-space: nowrap; font: 600 12px/22px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif;
+    color: rgba(255,255,255,.96); -webkit-font-smoothing: antialiased;
   }
-  #pins .pin svg { position: static; width: 11px; height: 11px; margin: 0 5px -1.5px 0; fill: currentColor; filter: drop-shadow(0 1px 2px rgba(0,0,0,.9)); }
-  #pins .pin svg.heart { fill: rgb(255,150,170); }
-  .pin b { font-weight: 500; color: rgba(214,227,255,.68); margin-left: 7px; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+  .pin.flip { flex-direction: row-reverse; }
+  .pin .badge {
+    flex: none; width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(#a0a0a8, #7c7c84); box-shadow: 0 0 0 1px rgba(255,255,255,.85), 0 1px 4px rgba(0,0,0,.5);
+  }
+  .pin .badge svg { width: 11px; height: 11px; fill: #fff; }
+  .pin .badge.none { width: 8px; height: 8px; margin: 0 5px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  .pin .badge.heart { background: linear-gradient(#ff6482, #ff2d55); }
+  .pin .badge.home { background: linear-gradient(#409cff, #0a7aff); }
+  .pin .badge.star { background: linear-gradient(#ffd426, #f5a700); }
+  .pin .badge.person { background: linear-gradient(#7d7aff, #5856d6); }
+  .pin .badge.people { background: linear-gradient(#4cd964, #28b446); }
+  .pin .badge.work { background: linear-gradient(#b59469, #94744c); }
+  .pin .badge.plane { background: linear-gradient(#5ac8fa, #2aa6dc); }
+  .pin .badge.sun { background: linear-gradient(#ffb340, #ff8a00); }
+  .pin .tag {
+    height: 20px; line-height: 20px; padding: 0 8px; border-radius: 10px;
+    background: rgba(40,42,50,.42); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6);
+    box-shadow: inset 0 0 0 .5px rgba(255,255,255,.22), 0 1px 5px rgba(0,0,0,.28);
+  }
+  .pin b { font-weight: 400; color: rgba(255,255,255,.66); margin-left: 6px; font-variant-numeric: tabular-nums; }
   #hud {
     position: fixed; left: 32px; bottom: 28px; color: rgba(255,255,255,.55);
     font: 500 13px/1.5 -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: .02em;
@@ -1914,17 +1933,20 @@ function buildPins() {
   pinBox.append(pinSvg);
   pinEls = list.map(p => {
     const el = document.createElement('div'); el.className = 'pin';
-    if (PIN_ICONS[p.icon]) {
+    const badge = document.createElement('span'), has = !!PIN_ICONS[p.icon];
+    badge.className = 'badge ' + (has ? p.icon : 'none');
+    if (has) {
       const icon = document.createElementNS(SVG, 'svg'), path = document.createElementNS(SVG, 'path');
-      icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('class', p.icon);
-      path.setAttribute('d', PIN_ICONS[p.icon]); icon.append(path); el.append(icon);
+      icon.setAttribute('viewBox', '0 0 24 24');
+      path.setAttribute('d', PIN_ICONS[p.icon]); icon.append(path); badge.append(icon);
     }
-    const time = document.createElement('b');
-    el.append(String(p.name || ''), time);
+    const tag = document.createElement('span'), time = document.createElement('b');
+    tag.className = 'tag'; tag.append(String(p.name || ''), time);
+    el.append(badge, tag);
     const line = document.createElementNS(SVG, 'line'), foot = document.createElementNS(SVG, 'circle');
-    foot.setAttribute('r', 1.9);
+    foot.setAttribute('r', 1.8);
     pinSvg.append(line, foot); pinBox.append(el);
-    return { p, el, time, line, foot, pos: latLonToVec(p.lat, p.lon), w: 0 };
+    return { p, el, tag, time, line, foot, pos: latLonToVec(p.lat, p.lon), w: 0 };
   });
 }
 const _pin = new THREE.Vector3(), _pinTop = new THREE.Vector3(), _pinRay = new THREE.Vector3();
@@ -1961,27 +1983,27 @@ function placePins(date) {
     q.line.style.display = q.foot.style.display = 'block';
     q.line.setAttribute('x1', fx.toFixed(1)); q.line.setAttribute('y1', fy.toFixed(1));
     q.line.setAttribute('x2', tx.toFixed(1)); q.line.setAttribute('y2', ty.toFixed(1));
-    q.line.setAttribute('stroke-opacity', (0.8 * fade).toFixed(2));
+    q.line.setAttribute('stroke-opacity', (0.75 * fade).toFixed(2));
     q.foot.setAttribute('cx', fx.toFixed(1)); q.foot.setAttribute('cy', fy.toFixed(1));
     q.foot.setAttribute('fill-opacity', fade.toFixed(2));
-    q.el.style.display = 'block';
+    q.el.style.display = 'flex';
     q.el.style.opacity = fade.toFixed(2);
-    if (!q.w) q.w = q.el.offsetWidth;
-    taken.push([tx - 4, ty - 4, tx + 4, ty + 4]);
+    if (!q.w) { q.tag.style.display = 'block'; q.w = q.el.offsetWidth; }
+    taken.push([tx - 10, ty - 10, tx + 10, ty + 10]);
     shown.push([q, tx, ty, tx - fx]);
   }
-  // Das Schild steht neben dem oberen Ende, auf der Seite, zu der sich der Strich neigt. Ist dort schon eines,
-  // auf der anderen Seite, darüber oder darunter. Passt keines, bleibt der Strich allein stehen.
+  // Das Zeichen sitzt auf dem oberen Ende des Stiels, die Kapsel daneben: auf der Seite, zu der sich der Stiel neigt,
+  // sonst auf der anderen. Ist beidseits kein Platz, bleibt das Zeichen allein stehen.
   for (const [q, x, y, lean] of shown) {
-    let spot = null;
-    const right = [8, -7], left = [-8 - q.w, -7];
-    for (const [dx, dy] of [...(lean < -3 ? [left, right] : [right, left]), [-q.w / 2, -21], [-q.w / 2, 7]]) {
-      const r = [x + dx - 3, y + dy - 2, x + dx + q.w + 3, y + dy + 16];
+    let flip = null;
+    for (const f of lean < -3 ? [true, false] : [false, true]) {
+      const r = f ? [x - q.w + 6, y - 12, x - 11, y + 12] : [x + 11, y - 12, x + q.w - 6, y + 12];
       if (r[0] < 0 || r[2] > innerWidth || taken.some(t => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1])) continue;
-      spot = [dx, dy]; taken.push(r); break;
+      flip = f; taken.push(r); break;
     }
-    q.el.style.display = spot ? 'block' : 'none';
-    if (spot) q.el.style.transform = `translate(${(x + spot[0]).toFixed(1)}px, ${(y + spot[1]).toFixed(1)}px)`;
+    q.tag.style.display = flip === null ? 'none' : 'block';
+    q.el.classList.toggle('flip', flip === true);
+    q.el.style.transform = `translate(${(flip ? x + 9 - q.w : x - 9).toFixed(1)}px, ${(y - 11).toFixed(1)}px)`;
   }
 }
 
