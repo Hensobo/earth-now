@@ -388,6 +388,9 @@ struct EarthConfig: Codable, Equatable {
     var issPath: Bool = true
     /// Constellation figures with their names, and markers for deep-sky objects
     var skyLabels: Bool = false
+    /// Pinned places on Earth: a dot with name and local time
+    var pins: [Pin] = []
+    var showPins: Bool = true
 
     var currentBody: Planet { body ?? .earth }
 
@@ -401,6 +404,7 @@ struct EarthConfig: Codable, Equatable {
         pitch = v(.pitch, d.pitch); heading = v(.heading, d.heading); tilt = v(.tilt, d.tilt); fov = v(.fov, d.fov)
         x = v(.x, d.x); y = v(.y, d.y); fps = v(.fps, d.fps); hud = v(.hud, d.hud); clouds = v(.clouds, d.clouds)
         fx = v(.fx, d.fx); aurora3d = v(.aurora3d, d.aurora3d); clouds3d = v(.clouds3d, d.clouds3d); sun3d = v(.sun3d, d.sun3d); detail = v(.detail, d.detail); iss = v(.iss, d.iss); issPath = v(.issPath, d.issPath); skyLabels = v(.skyLabels, d.skyLabels)
+        pins = v(.pins, d.pins); showPins = v(.showPins, d.showPins)
     }
 
     var json: String {
@@ -455,11 +459,26 @@ struct ViewPreset: Codable, Identifiable, Equatable {
     }
 }
 
+/// A pinned place: a dot on the globe with its name and its local time.
+struct Pin: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var name: String
+    var lat: Double
+    var lon: Double
+    /// IANA time zone such as "Asia/Tokyo". Unknown: the globe shows the name without a time.
+    var tz: String?
+
+    /// More than this and the globe turns into a list of labels
+    static let limit = 8
+}
+
 struct Place: Codable, Identifiable, Equatable {
     var id = UUID()
     var name: String
     var lat: Double
     var lon: Double
+    /// Time zone, known for places found through the search
+    var tz: String? = nil
 
     static let quick: [Place] = [
         .init(name: L("Germany"), lat: 51.0, lon: 10.0),
@@ -543,6 +562,17 @@ final class Store: ObservableObject {
             recentPlaces.insert(p, at: 0)
             recentPlaces = Array(recentPlaces.prefix(6))
         }
+    }
+
+    func isPinned(lat: Double, lon: Double) -> Bool {
+        config.pins.contains { abs($0.lat - lat) < 0.01 && abs($0.lon - lon) < 0.01 }
+    }
+    var canPin: Bool { config.pins.count < Pin.limit }
+
+    func pin(_ p: Place) {
+        guard canPin, !isPinned(lat: p.lat, lon: p.lon) else { return }
+        config.pins.append(Pin(name: p.name, lat: p.lat, lon: p.lon, tz: p.tz))
+        config.showPins = true
     }
 
     /// Preferred side for mirrorable views (e.g. "Side View")
@@ -742,9 +772,19 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
             guard let item = resp?.mapItems.first else { return }
             let coord: CLLocationCoordinate2D
             if #available(macOS 26.0, *) { coord = item.location.coordinate } else { coord = item.placemark.coordinate }
-            done(Place(name: completion.title, lat: coord.latitude, lon: coord.longitude))
+            done(Place(name: completion.title, lat: coord.latitude, lon: coord.longitude, tz: item.timeZone?.identifier))
             self?.query = ""
             self?.results = []
+        }
+    }
+
+    /// The time zone at a coordinate (asks Apple Maps), nil when it can't be found out.
+    static func timeZone(lat: Double, lon: Double, done: @escaping (String?) -> Void) {
+        let loc = CLLocation(latitude: lat, longitude: lon)
+        if #available(macOS 26.0, *), let req = MKReverseGeocodingRequest(location: loc) {
+            req.getMapItems { items, _ in DispatchQueue.main.async { done(items?.first?.timeZone?.identifier) } }
+        } else {
+            CLGeocoder().reverseGeocodeLocation(loc) { marks, _ in DispatchQueue.main.async { done(marks?.first?.timeZone?.identifier) } }
         }
     }
 }
@@ -834,7 +874,9 @@ struct SettingsView: View {
                 case .view:
                     if showsPlanets { bodySection }
                     viewSection
-                case .place: placeSection
+                case .place:
+                    placeSection
+                    if store.config.currentBody == .earth { pinSection }
                 case .camera: cameraSection
                 case .display: displaySection
                 case .quality: qualitySection
@@ -982,17 +1024,23 @@ struct SettingsView: View {
                 .labelsHidden()
             }
             ForEach(store.config.currentBody == .earth ? search.results : [], id: \.self) { r in
-                Button {
-                    search.resolve(r) { store.setPlace($0) }
-                } label: {
-                    VStack(alignment: .leading) {
-                        Text(r.title)
-                        if !r.subtitle.isEmpty { Text(r.subtitle).font(.caption).foregroundStyle(.secondary) }
+                HStack {
+                    Button {
+                        search.resolve(r) { store.setPlace($0) }
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text(r.title)
+                            if !r.subtitle.isEmpty { Text(r.subtitle).font(.caption).foregroundStyle(.secondary) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    Button { search.resolve(r) { store.pin($0) } } label: { Image(systemName: "pin") }
+                        .buttonStyle(.borderless)
+                        .disabled(!store.canPin)
+                        .help(L("Pin this place"))
                 }
-                .buttonStyle(.plain)
             }
             if store.config.currentBody != .sun {
                 placeChips(store.config.currentBody == .earth ? Place.quick + store.recentPlaces : store.config.currentBody.places)
@@ -1008,6 +1056,61 @@ struct SettingsView: View {
                 slider(L("Speed"), $store.config.speed, 0.02...3, log: true,
                        format: { String(format: L("%.0f min per orbit"), 360 / $0 / 60) })
             }
+        }
+    }
+
+    // Pinned places: dots on the globe with name and local time
+    private var pinSection: some View {
+        Section {
+            Toggle(isOn: $store.config.showPins) { row(L("Show pinned places on the globe"), "pin.fill", .red) }
+            ForEach(store.config.pins) { p in
+                HStack(spacing: 10) {
+                    TextField(L("Name"), text: Binding(
+                        get: { p.name },
+                        set: { name in
+                            if let i = store.config.pins.firstIndex(where: { $0.id == p.id }) { store.config.pins[i].name = name }
+                        }))
+                        .textFieldStyle(.plain).labelsHidden()
+                    if let tz = p.tz.flatMap({ TimeZone(identifier: $0) }) {
+                        TimelineView(.everyMinute) { ctx in
+                            Text(localTime(ctx.date, tz)).monospacedDigit().foregroundStyle(.secondary)
+                        }
+                    }
+                    Button { store.setPlace(Place(name: p.name, lat: p.lat, lon: p.lon, tz: p.tz)) } label: { Image(systemName: "scope") }
+                        .buttonStyle(.borderless).help(L("Show this place"))
+                    Button { store.config.pins.removeAll { $0.id == p.id } } label: { Image(systemName: "minus.circle") }
+                        .buttonStyle(.borderless).help(L("Remove"))
+                }
+            }
+            HStack {
+                Text(L("Search for a place above and click the pin, or pin the current place."))
+                    .font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button(String(format: L("Pin “%@”"), store.config.place)) { pinCurrentPlace() }
+                    .disabled(!store.canPin || store.isPinned(lat: store.config.lat, lon: store.config.lon))
+            }
+        } header: { Text(L("Pinned Places")) } footer: {
+            Text(String(format: L("Each pinned place gets a dot on the globe with its name and local time. Up to %d places."), Pin.limit))
+                .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func localTime(_ date: Date, _ tz: TimeZone) -> String {
+        var f = Date.FormatStyle(date: .omitted, time: .shortened)
+        f.timeZone = tz
+        return date.formatted(f)
+    }
+
+    private func pinCurrentPlace() {
+        let c = store.config
+        var place = Place(name: c.place, lat: c.lat, lon: c.lon)
+        if let known = store.recentPlaces.first(where: { $0.name == c.place && $0.lat == c.lat && $0.lon == c.lon })?.tz {
+            place.tz = known
+            return store.pin(place)
+        }
+        PlaceSearch.timeZone(lat: c.lat, lon: c.lon) { tz in
+            place.tz = tz
+            store.pin(place)
         }
     }
 

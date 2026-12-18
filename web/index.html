@@ -12,6 +12,17 @@
     font: 600 11px/1 -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: .08em;
     text-shadow: 0 1px 3px rgba(0,0,0,.9); white-space: nowrap;
   }
+  .pin { position: fixed; left: 0; top: 0; pointer-events: none; display: none; }
+  .pin i {
+    position: absolute; left: -3.5px; top: -3.5px; width: 7px; height: 7px; border-radius: 50%;
+    background: #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.55), 0 0 6px rgba(0,0,0,.6);
+  }
+  .pin span {
+    position: absolute; top: -7px; white-space: nowrap; color: rgba(255,255,255,.92);
+    font: 600 12px/14px -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: .02em;
+    text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 8px rgba(0,0,0,.7);
+  }
+  .pin b { font-weight: 500; color: rgba(255,255,255,.7); margin-left: 6px; font-variant-numeric: tabular-nums; }
   #hud {
     position: fixed; left: 32px; bottom: 28px; color: rgba(255,255,255,.55);
     font: 500 13px/1.5 -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: .02em;
@@ -22,6 +33,7 @@
 <body>
 <div id="hud"></div>
 <div id="iss-label">ISS</div>
+<div id="pins"></div>
 <script type="module">
 import * as THREE from './lib/three.module.min.js';
 import { bodyState, BODIES, rotationDegPerDay, moonFromEarth, subsolarOfDate, gmstDegOfDate } from './planets.js';
@@ -55,6 +67,9 @@ import { ISS } from './iss.js';
 //            motion=iss-above: Kamera schwebt über der ISS und folgt ihr
 //            motion=earth-moon: Erde und Mond zusammen, aus großer Entfernung (echte Größen und Abstände)
 //   skyLabels  Sternbilder (Linien und Namen) und Deep-Sky-Objekte beschriften (0/1)
+//   pins     angepinnte Orte auf der Erde: Punkt, Name und Ortszeit. Die App schickt eine Liste
+//            [{name, lat, lon, tz}], tz = IANA-Zeitzone (ohne sie steht nur der Name da).
+//            Im Browser: pins=Name,lat,lon,tz;Name,lat,lon,tz   showPins (0/1) blendet sie aus
 //   transparent=1  ohne Sterne und Hintergrund (für die Website, die Erde liegt über der Seitenfarbe)
 //   sunoff   im sun-Modus: Kamera so viele Grad östlich des Sonnenpunkts (-90 = Tag/Nacht-Grenze in der Mitte)
 //   dpr      maximale Pixeldichte (0 = automatisch)
@@ -64,11 +79,15 @@ const P = new URLSearchParams(location.search);
 const cfg = {
   body: 'earth', motion: 'orbit', speed: 0.4, lat: 28, lon: 10, place: '',
   zoom: 0.62, pitch: 0, heading: 0, tilt: 18, fov: 30, x: 0, y: 0,
-  fps: 30, hud: false, clouds: 'live', warp: 1, fx: true, aurora3d: false, clouds3d: false, sun3d: false, detail: 'standard', ultraBase: '', iss: true, issPath: true, skyLabels: false, sunoff: -55, dpr: 0,
+  fps: 30, hud: false, clouds: 'live', warp: 1, fx: true, aurora3d: false, clouds3d: false, sun3d: false, detail: 'standard', ultraBase: '', iss: true, issPath: true, skyLabels: false, pins: [], showPins: true, sunoff: -55, dpr: 0,
   ...(window.__initialConfig || {}),
 };
 for (const [k, v] of P) {
   if (!(k in cfg)) continue;
+  if (k === 'pins') {
+    cfg.pins = v.split(';').filter(Boolean).map(t => { const [name, lat, lon, tz] = t.split(','); return { name, lat: +lat, lon: +lon, tz }; });
+    continue;
+  }
   cfg[k] = typeof cfg[k] === 'number' ? +v : typeof cfg[k] === 'boolean' ? v === '1' : v;
 }
 
@@ -1860,6 +1879,78 @@ function placeIssLabel() {
   issLabel.style.transform = `translate(${(v.x + 1) / 2 * innerWidth + 11}px, ${(1 - v.y) / 2 * innerHeight - 5}px)`;
 }
 
+// --- Angepinnte Orte ---------------------------------------------------------
+// Punkt, Name und Ortszeit auf der Erde. Orte auf der abgewandten Seite bleiben unsichtbar.
+const pinBox = document.getElementById('pins');
+let pinEls = [], pinKey = '', pinMinute = '';
+const pinFmt = new Map();
+function pinTime(tz, date) {
+  if (!tz) return '';
+  try {
+    if (!pinFmt.has(tz)) pinFmt.set(tz, new Intl.DateTimeFormat(navigator.language, { hour: 'numeric', minute: '2-digit', timeZone: tz }));
+    return pinFmt.get(tz).format(date);
+  } catch { return ''; }  // unbekannte Zeitzone: lieber keine Uhrzeit als eine falsche
+}
+function buildPins() {
+  const list = Array.isArray(cfg.pins) ? cfg.pins.filter(p => p && isFinite(p.lat) && isFinite(p.lon)) : [];
+  const key = JSON.stringify(list);
+  if (key === pinKey) return;
+  pinKey = key; pinMinute = '';
+  pinBox.textContent = '';
+  pinEls = list.map(p => {
+    const el = document.createElement('div'); el.className = 'pin';
+    const label = document.createElement('span'), time = document.createElement('b');
+    label.append(String(p.name || ''), time);
+    el.append(document.createElement('i'), label);
+    pinBox.append(el);
+    return { p, el, label, time, pos: latLonToVec(p.lat, p.lon), w: 0 };
+  });
+}
+const _pin = new THREE.Vector3();
+function placePins(date) {
+  buildPins();
+  const camDist = camera.position.length();
+  // Die Erde muss groß genug im Bild sein (nicht in „Erde & Mond“), sonst wären es nur übereinanderliegende Schilder.
+  const earthPx = innerHeight / 2 / (camDist * Math.tan(camera.fov * DEG / 2));
+  const on = cfg.showPins && shownBody === 'earth' && pinEls.length > 0 && earthPx > 90;
+  pinBox.style.display = on ? 'block' : 'none';
+  if (!on) return;
+  const minute = Math.floor(date.getTime() / 60000) + navigator.language;
+  if (minute !== pinMinute) {
+    pinMinute = minute;
+    for (const q of pinEls) { q.time.textContent = pinTime(q.p.tz, date); q.w = 0; }
+  }
+  const taken = [], shown = [];
+  for (const q of pinEls) {
+    // sichtbar nur auf der zugewandten Seite, mit etwas Abstand zum Rand (dort läge das Schild im All)
+    _pin.subVectors(camera.position, q.pos);
+    const facing = _pin.dot(q.pos) / _pin.length();
+    _pin.copy(q.pos).project(camera);
+    const x = (_pin.x + 1) / 2 * innerWidth, y = (1 - _pin.y) / 2 * innerHeight;
+    if (facing < 0.12 || _pin.z > 1 || x < 0 || x > innerWidth || y < 0 || y > innerHeight) { q.el.style.display = 'none'; continue; }
+    q.el.style.display = 'block';
+    q.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    q.el.style.opacity = Math.min(1, (facing - 0.12) / 0.1).toFixed(2);
+    if (!q.w) { q.label.style.display = 'block'; q.w = q.label.offsetWidth; }
+    taken.push([x - 6, y - 6, x + 6, y + 6]);
+    shown.push([q, x, y]);
+  }
+  // Schild neben dem Punkt, auf der Seite zur Erdmitte hin (am Rand hinge es sonst im All); ist dort schon etwas,
+  // auf der anderen Seite, darüber oder darunter. Passt keines, bleibt nur der Punkt.
+  const midX = (_pin.set(0, 0, 0).project(camera).x + 1) / 2 * innerWidth, limb = earthPx * 0.6;
+  for (const [q, x, y] of shown) {
+    let spot = null;
+    const right = [10, -7], left = [-10 - q.w, -7];
+    for (const [dx, dy] of [...(x - midX > limb ? [left, right] : [right, left]), [-q.w / 2, -23], [-q.w / 2, 9]]) {
+      const r = [x + dx - 3, y + dy - 2, x + dx + q.w + 3, y + dy + 16];
+      if (r[0] < 0 || r[2] > innerWidth || taken.some(t => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1])) continue;
+      spot = [dx, dy]; taken.push(r); break;
+    }
+    q.label.style.display = spot ? 'block' : 'none';
+    if (spot) { q.label.style.left = spot[0] + 'px'; q.label.style.top = spot[1] + 'px'; }
+  }
+}
+
 // Sturm-Animation der Gasplaneten (Werte in UV-Einheiten der Textur)
 const STORMS = {
   jupiter: { amount: 1, vortex: [0.369, 0.389, 0.035] },
@@ -3242,6 +3333,7 @@ function frame() {
     renderer.autoClear = true;
   }
   placeIssLabel();
+  placePins(date);
 
   const fps = desiredFps();
   const next = Math.max(0, 1000 / fps - (performance.now() - sec * 1000) - 4);

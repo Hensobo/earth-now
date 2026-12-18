@@ -160,3 +160,10 @@
 "Shows the Sun as it looks in hydrogen light, with a flowing surface and prominences. The motion is modelled; where the active regions sit on the side facing Earth comes from NASA's current image." = "Zeigt die Sonne so, wie sie im Wasserstofflicht aussieht, mit strömender Oberfläche und Protuberanzen. Die Bewegung ist gerechnet; wo die aktiven Regionen auf der erdzugewandten Seite sitzen, kommt aus der aktuellen Aufnahme der NASA.";
 "Some settings only affect Earth or the Sun." = "Manche Einstellungen wirken nur auf die Erde oder die Sonne.";
 "Live clouds are not available right now. Showing static clouds until they are back." = "Live-Wolken sind gerade nicht verfügbar. Bis sie zurück sind, siehst du statische Wolken.";
+"Pinned Places" = "Angepinnte Orte";
+"Show pinned places on the globe" = "Angepinnte Orte auf der Erde zeigen";
+"Pin this place" = "Diesen Ort anpinnen";
+"Show this place" = "Diesen Ort zeigen";
+"Pin “%@”" = "„%@“ anpinnen";
+"Search for a place above and click the pin, or pin the current place." = "Suche oben einen Ort und klicke auf die Nadel, oder pinne den aktuellen Ort an.";
+"Each pinned place gets a dot on the globe with its name and local time. Up to %d places." = "Jeder angepinnte Ort bekommt einen Punkt auf der Erde, mit Namen und Ortszeit. Bis zu %d Orte.";
