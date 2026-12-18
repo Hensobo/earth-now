@@ -4,6 +4,24 @@ All notable changes to Earth Now are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.2] - unreleased
+
+### Fixed
+- Live clouds: when the cloud map arrives broken (a nearly white sheet that traces the continents),
+  Earth Now no longer shows it.
+- Live clouds: if the usual cloud map is broken or cannot be reached, the clouds now come straight
+  from EUMETSAT's satellite images. This map is coarser, and low cloud at night can look thinner
+  than it is, but it shows the real weather of the moment.
+- If no live clouds can be loaded at all, the settings window and the info line say so, and the
+  built-in clouds are shown until the live ones are back.
+- Ultra detail: the map was rebuilt again and again when looking far north or south, which made
+  the picture stutter.
+
+### Changed
+- Simplified Chinese is complete for everything that came with 1.1. Thank you, WD_MoonMoonBird.
+
+[1.1.2]: https://github.com/Hensobo/earth-now/releases/tag/v1.1.2
+
 ## [1.1.1] - 2026-12-10
 
 ### Changed

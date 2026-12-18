@@ -513,6 +513,9 @@ final class Store: ObservableObject {
         }
     }
 
+    /// Live clouds are chosen, but neither source delivers a usable map right now (static clouds are shown)
+    @Published var liveCloudsDown = false
+
     /// Preferred side for mirrorable views (e.g. "Side View")
     @Published var earthLeft: Bool = UserDefaults.standard.bool(forKey: "earthLeft") {
         didSet {
@@ -617,6 +620,16 @@ final class JSLogger: NSObject, WKScriptMessageHandler {
     }
 }
 
+/// What the renderer reports back: whether the live clouds are really showing.
+final class WebStatus: NSObject, WKScriptMessageHandler {
+    static let shared = WebStatus()
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard let s = m.body as? String else { return }
+        if s == "clouds:fallback" { Store.shared.liveCloudsDown = true }
+        if s == "clouds:ok" { Store.shared.liveCloudsDown = false }
+    }
+}
+
 /// All Earth views (desktop windows + preview) – they receive changes live.
 final class EarthViews {
     static let shared = EarthViews()
@@ -636,6 +649,7 @@ final class EarthViews {
         conf.setURLSchemeHandler(BundleSchemeHandler(root: webRoot), forURLScheme: "earth")
         let ucc = conf.userContentController
         ucc.add(JSLogger.shared, name: "log")
+        ucc.add(WebStatus.shared, name: "status")
         // Debug/screenshots: EARTHNOW_TIME=2026-06-21T15:00:00Z starts the simulation at that moment
         let startTime = ProcessInfo.processInfo.environment["EARTHNOW_TIME"].map { "window.__startTime = \"\($0)\";" } ?? ""
         ucc.addUserScript(WKUserScript(source: """
@@ -906,6 +920,11 @@ struct SettingsView: View {
                     ForEach(CloudMode.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                if store.config.clouds == .live && store.liveCloudsDown {
+                    Label(L("Live clouds are not available right now. Showing static clouds until they are back."), systemImage: "exclamationmark.triangle")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             if store.config.currentBody == .earth {
                 Toggle(L("Show the ISS (live position)"), isOn: $store.config.iss)
