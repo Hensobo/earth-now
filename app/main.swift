@@ -467,6 +467,8 @@ struct Pin: Codable, Identifiable, Equatable {
     var lon: Double
     /// IANA time zone such as "Asia/Tokyo". Unknown: the globe shows the name without a time.
     var tz: String?
+    /// The place as it was found, shown next to a name of one's own ("Mum" · Sydney)
+    var place: String?
     /// A small sign in front of the name, one of `Pin.icons`; nil = none
     var icon: String?
 
@@ -580,7 +582,7 @@ final class Store: ObservableObject {
 
     func pin(_ p: Place) {
         guard canPin, !isPinned(lat: p.lat, lon: p.lon) else { return }
-        config.pins.append(Pin(name: p.name, lat: p.lat, lon: p.lon, tz: p.tz))
+        config.pins.append(Pin(name: p.name, lat: p.lat, lon: p.lon, tz: p.tz, place: p.name))
         config.showPins = true
     }
 
@@ -813,7 +815,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .view: return L("View")
-        case .place: return L("Place & Motion")
+        case .place: return L("Places & Motion")
         case .camera: return L("Zoom & Framing")
         case .display: return L("Display")
         case .quality: return L("Quality")
@@ -855,6 +857,8 @@ struct SettingsBadge: View {
 final class SettingsUIState: ObservableObject {
     @Published var naming = false
     @Published var newViewName = ""
+    /// The search field for a new marker is open
+    @Published var addingPin = false
     /// Debug/CI: EARTHNOW_SETTINGS_TAB=<name> opens that page; EARTHNOW_SETTINGS_SCROLL=bottom opens "Display",
     /// which used to be the end of the long list.
     @Published var tab: SettingsTab = {
@@ -867,6 +871,9 @@ final class SettingsUIState: ObservableObject {
 struct SettingsView: View {
     @ObservedObject var store = Store.shared
     @StateObject var search = PlaceSearch()
+    /// The search under "Markers", separate from the one for the main place
+    @StateObject var pinSearch = PlaceSearch()
+    @FocusState private var addFocused: Bool
     @StateObject var ui = SettingsUIState()
 
     var body: some View {
@@ -1021,34 +1028,31 @@ struct SettingsView: View {
     }
 
     // Place & motion
+    // The main place (the camera circles it or stays above it) and the motion
     private var placeSection: some View {
         Section {
-            LabeledContent(L("Current Place")) {
-                Text("\(store.config.place)  ·  \(coord(store.config.lat, "N", "S")), \(coord(store.config.lon, L("E"), "W"))")
-                    .foregroundStyle(.secondary)
-            }
             if store.config.currentBody == .earth {
-            TextField(L("Search Place"), text: $search.query, prompt: Text(L("Search for a city, country or address…")))
-                .textFieldStyle(.roundedBorder)
-                .labelsHidden()
-            }
-            ForEach(store.config.currentBody == .earth ? search.results : [], id: \.self) { r in
-                HStack {
-                    Button {
-                        search.resolve(r) { store.setPlace($0) }
-                    } label: {
-                        VStack(alignment: .leading) {
-                            Text(r.title)
-                            if !r.subtitle.isEmpty { Text(r.subtitle).font(.caption).foregroundStyle(.secondary) }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
+                HStack(spacing: 8) {
+                    Text(store.config.place)
+                    Text("\(coord(store.config.lat, "N", "S")), \(coord(store.config.lon, L("E"), "W"))").foregroundStyle(.secondary)
+                    Spacer()
+                    if store.isPinned(lat: store.config.lat, lon: store.config.lon) {
+                        Label(L("Marker Set"), systemImage: "checkmark").font(.callout).foregroundStyle(.secondary)
+                    } else {
+                        Button { pinCurrentPlace() } label: { Label(L("Add Marker"), systemImage: "plus") }
+                            .controlSize(.small).disabled(!store.canPin)
                     }
-                    .buttonStyle(.plain)
-                    Button { search.resolve(r) { store.pin($0) } } label: { Image(systemName: "pin") }
-                        .buttonStyle(.borderless)
-                        .disabled(!store.canPin)
-                        .help(L("Pin this place"))
+                }
+                TextField(L("Search Place"), text: $search.query, prompt: Text(L("Search for a city, country or address…")))
+                    .textFieldStyle(.roundedBorder)
+                    .labelsHidden()
+                ForEach(search.results, id: \.self) { r in
+                    searchResult(r) { search.resolve(r) { store.setPlace($0) } }
+                }
+            } else {
+                LabeledContent(L("Current Place")) {
+                    Text("\(store.config.place)  ·  \(coord(store.config.lat, "N", "S")), \(coord(store.config.lon, L("E"), "W"))")
+                        .foregroundStyle(.secondary)
                 }
             }
             if store.config.currentBody != .sun {
@@ -1065,13 +1069,27 @@ struct SettingsView: View {
                 slider(L("Speed"), $store.config.speed, 0.02...3, log: true,
                        format: { String(format: L("%.0f min per orbit"), 360 / $0 / 60) })
             }
-        }
+        } header: { if store.config.currentBody == .earth { Text(L("Main Place")) } }
     }
 
-    // Pinned places: dots on the globe with name and local time
+    private func searchResult(_ r: MKLocalSearchCompletion, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading) {
+                Text(r.title)
+                if !r.subtitle.isEmpty { Text(r.subtitle).font(.caption).foregroundStyle(.secondary) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    // Markers: further places shown on the globe with a name and their local time. Independent of the main place.
     private var pinSection: some View {
         Section {
-            Toggle(isOn: $store.config.showPins) { row(L("Show pinned places on the globe"), "pin.fill", .red) }
+            if !store.config.pins.isEmpty {
+                Toggle(isOn: $store.config.showPins) { row(L("Show Markers on the Globe"), "mappin", .red) }
+            }
             ForEach(store.config.pins) { p in
                 HStack(spacing: 10) {
                     Menu {
@@ -1081,39 +1099,61 @@ struct SettingsView: View {
                             Button { setIcon(i.id, of: p) } label: { Label(i.title, systemImage: i.symbol) }
                         }
                     } label: {
-                        let icon = Pin.icons.first { $0.id == p.icon }
-                        Image(systemName: icon?.symbol ?? "circle.dotted").foregroundStyle(icon == nil ? Color.secondary : Color.primary)
+                        ZStack {
+                            Circle().fill(Color.primary.opacity(0.1))
+                            if let icon = Pin.icons.first(where: { $0.id == p.icon }) {
+                                Image(systemName: icon.symbol).font(.system(size: 12))
+                            } else {
+                                Circle().fill(Color.primary.opacity(0.75)).frame(width: 6, height: 6)
+                            }
+                        }
+                        .frame(width: 26, height: 26)
                     }
-                    .menuStyle(.borderlessButton).fixedSize().help(L("Icon"))
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(L("Icon"))
                     TextField(L("Name"), text: Binding(
                         get: { p.name },
                         set: { name in
                             if let i = store.config.pins.firstIndex(where: { $0.id == p.id }) { store.config.pins[i].name = name }
-                        }))
-                        .textFieldStyle(.roundedBorder).labelsHidden()
-                        .help(L("Any name you like, such as the person who lives there"))
-                    if let tz = p.tz.flatMap({ TimeZone(identifier: $0) }) {
-                        TimelineView(.everyMinute) { ctx in
-                            Text(localTime(ctx.date, tz)).monospacedDigit().foregroundStyle(.secondary)
-                        }
+                        }), prompt: Text(p.place ?? L("Name")))
+                        .textFieldStyle(.plain).labelsHidden()
+                    TimelineView(.everyMinute) { ctx in
+                        Text(pinDetail(p, ctx.date)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
                     }
-                    Button { store.setPlace(Place(name: p.name, lat: p.lat, lon: p.lon, tz: p.tz)) } label: { Image(systemName: "scope") }
-                        .buttonStyle(.borderless).help(L("Show this place"))
-                    Button { store.config.pins.removeAll { $0.id == p.id } } label: { Image(systemName: "minus.circle") }
-                        .buttonStyle(.borderless).help(L("Remove"))
+                    Button { store.config.pins.removeAll { $0.id == p.id } } label: { Image(systemName: "minus.circle.fill") }
+                        .buttonStyle(.borderless).foregroundStyle(.secondary).help(L("Remove"))
                 }
             }
-            HStack {
-                Text(L("Search for a place above and click the pin, or pin the current place. Give each one a name and an icon of your choice."))
-                    .font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Button(String(format: L("Pin “%@”"), store.config.place)) { pinCurrentPlace() }
-                    .disabled(!store.canPin || store.isPinned(lat: store.config.lat, lon: store.config.lon))
+            if ui.addingPin {
+                HStack {
+                    TextField(L("Search Place"), text: $pinSearch.query, prompt: Text(L("Search for a city, country or address…")))
+                        .textFieldStyle(.roundedBorder).labelsHidden().focused($addFocused)
+                        .onExitCommand { stopAdding() }
+                    Button(L("Cancel")) { stopAdding() }
+                }
+                ForEach(pinSearch.results, id: \.self) { r in
+                    searchResult(r) { pinSearch.resolve(r) { store.pin($0); stopAdding() } }
+                }
+            } else {
+                Button { ui.addingPin = true; addFocused = true } label: { Label(L("Add Place…"), systemImage: "plus.circle.fill") }
+                    .buttonStyle(.borderless).disabled(!store.canPin)
             }
-        } header: { Text(L("Pinned Places")) } footer: {
-            Text(String(format: L("Each pinned place gets a fine marker on the globe with its name and local time. Up to %d places."), Pin.limit))
+        } header: { Text(L("Markers")) } footer: {
+            Text(String(format: L("Each marker shows its name and local time on the globe. They don't change the view. Up to %d markers."), Pin.limit))
                 .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private func stopAdding() {
+        ui.addingPin = false
+        pinSearch.query = ""
+    }
+
+    /// "Sydney · 14:05": the place (when the marker has a name of its own) and its local time
+    private func pinDetail(_ p: Pin, _ date: Date) -> String {
+        var parts: [String] = []
+        if let place = p.place, place != p.name { parts.append(place) }
+        if let tz = p.tz.flatMap({ TimeZone(identifier: $0) }) { parts.append(localTime(date, tz)) }
+        return parts.joined(separator: "  ·  ")
     }
 
     private func setIcon(_ icon: String?, of p: Pin) {
@@ -1368,6 +1408,7 @@ struct MenuSwitch: View {
     let symbol: String
     let title: String
     @Binding var isOn: Bool
+    var width: CGFloat = 68   // four fit side by side; fewer start at the left
     var body: some View {
         Button { isOn.toggle() } label: {
             VStack(spacing: 4) {
@@ -1376,10 +1417,10 @@ struct MenuSwitch: View {
                     MenuSymbol(name: symbol, size: 18).foregroundStyle(isOn ? Color.white : Color.primary)
                 }
                 .frame(width: 34, height: 34)
-                Text(title).font(.system(size: 11)).lineLimit(1).minimumScaleFactor(0.85)
+                Text(title).font(.system(size: 11)).lineLimit(1).minimumScaleFactor(0.75)
                     .foregroundStyle(Color.primary.opacity(0.85))
             }
-            .frame(width: 68)   // four fit side by side; fewer start at the left
+            .frame(width: width)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1506,12 +1547,16 @@ struct MenuPanel: View {
             heading(L("Show"))
             HStack(alignment: .top, spacing: 0) {
                 let body = store.config.currentBody
-                if body == .earth { MenuSwitch(symbol: "antenna.radiowaves.left.and.right", title: "ISS", isOn: $store.config.iss) }
+                // The markers get a switch once there is one to show; five switches sit a little closer together.
+                let markers = body == .earth && !store.config.pins.isEmpty
+                let w: CGFloat = markers ? 54.4 : 68
+                if body == .earth { MenuSwitch(symbol: "antenna.radiowaves.left.and.right", title: "ISS", isOn: $store.config.iss, width: w) }
                 if [.earth, .jupiter, .saturn].contains(body) {
-                    MenuSwitch(symbol: "water.waves", title: body == .earth ? L("Auroras") : L("Animations"), isOn: $store.config.fx)
+                    MenuSwitch(symbol: "water.waves", title: body == .earth ? L("Auroras") : L("Animations"), isOn: $store.config.fx, width: w)
                 }
-                if body == .earth { MenuSwitch(symbol: "sparkles", title: L("Sky Labels"), isOn: $store.config.skyLabels) }
-                MenuSwitch(symbol: "clock", title: L("Time"), isOn: $store.config.hud)
+                if markers { MenuSwitch(symbol: "mappin", title: L("Markers"), isOn: $store.config.showPins, width: w) }
+                if body == .earth { MenuSwitch(symbol: "sparkles", title: L("Sky Labels"), isOn: $store.config.skyLabels, width: w) }
+                MenuSwitch(symbol: "clock", title: L("Time"), isOn: $store.config.hud, width: w)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 2).padding(.top, 2).padding(.bottom, 4)

@@ -45,7 +45,6 @@
 "Motion" = "运动";
 "Speed" = "速度";
 "%.0f min per orbit" = "%.0f 分钟 / 圈";
-"Place & Motion" = "位置与运动";
 "Zoom" = "缩放";
 "Pitch" = "俯仰";
 "Heading" = "朝向";
@@ -162,14 +161,6 @@
 "Shows the Sun as it looks in hydrogen light, with a flowing surface and prominences. The motion is modelled; where the active regions sit on the side facing Earth comes from NASA's current image." = "以氢光下的样貌显示太阳，表面流动并带有日珥。运动为模拟；朝向地球一侧活动区的位置来自 NASA 的最新图像。";
 "Some settings only affect Earth or the Sun." = "部分设置仅对地球或太阳生效。";
 "Live clouds are not available right now. Showing static clouds until they are back." = "实时云图暂时无法获取。恢复之前显示静态云层。";
-"Pinned Places" = "已固定的地点";
-"Show pinned places on the globe" = "在地球上显示已固定的地点";
-"Pin this place" = "固定此地点";
-"Show this place" = "显示此地点";
-"Pin “%@”" = "固定“%@”";
-"Search for a place above and click the pin, or pin the current place. Give each one a name and an icon of your choice." = "在上方搜索地点并点击图钉，或固定当前地点。每个地点的名称和图标都可自由设置。";
-"Each pinned place gets a fine marker on the globe with its name and local time. Up to %d places." = "每个已固定的地点会在地球上显示一个纤细的标记，并附名称和当地时间。最多 %d 个地点。";
-"Any name you like, such as the person who lives there" = "任意名称，例如住在那里的人";
 "Icon" = "图标";
 "No Icon" = "无图标";
 "Heart" = "爱心";
@@ -179,3 +170,11 @@
 "Work" = "工作";
 "Travel" = "旅行";
 "Holiday" = "度假";
+"Places & Motion" = "位置与运动";
+"Main Place" = "主要位置";
+"Add Marker" = "添加标记";
+"Marker Set" = "已添加标记";
+"Markers" = "标记";
+"Show Markers on the Globe" = "在地球上显示标记";
+"Add Place…" = "添加地点…";
+"Each marker shows its name and local time on the globe. They don't change the view. Up to %d markers." = "每个标记会在地球上显示名称和当地时间，不会改变视角。最多 %d 个标记。";

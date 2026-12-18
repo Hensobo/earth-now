@@ -81,7 +81,7 @@ import { ISS } from './iss.js';
 //            motion=earth-moon: Erde und Mond zusammen, aus großer Entfernung (echte Größen und Abstände)
 //   skyLabels  Sternbilder (Linien und Namen) und Deep-Sky-Objekte beschriften (0/1)
 //   pins     angepinnte Orte auf der Erde: Punkt, Name und Ortszeit. Die App schickt eine Liste
-//            [{name, lat, lon, tz}], tz = IANA-Zeitzone (ohne sie steht nur der Name da).
+//            [{name, lat, lon, tz, icon, place}], tz = IANA-Zeitzone; ohne name steht der Ortsname place da (ohne sie steht nur der Name da).
 //            Im Browser: pins=Name,lat,lon,tz,icon;…   icon = heart | home | star | person | people | work | plane | sun   showPins (0/1) blendet sie aus
 //   transparent=1  ohne Sterne und Hintergrund (für die Website, die Erde liegt über der Seitenfarbe)
 //   sunoff   im sun-Modus: Kamera so viele Grad östlich des Sonnenpunkts (-90 = Tag/Nacht-Grenze in der Mitte)
@@ -1934,7 +1934,7 @@ function buildPins() {
       path.setAttribute('d', PIN_ICONS[p.icon]); icon.append(path); badge.append(icon);
     }
     const tag = document.createElement('span'), time = document.createElement('b');
-    tag.className = 'tag'; tag.append(String(p.name || ''), time);
+    tag.className = 'tag'; tag.append(String(p.name || p.place || ''), time);
     el.append(badge, tag);
     const line = document.createElementNS(SVG, 'line'), foot = document.createElementNS(SVG, 'circle');
     foot.setAttribute('r', 1.8);

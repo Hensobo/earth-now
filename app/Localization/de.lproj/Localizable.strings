@@ -44,7 +44,6 @@
 "Motion" = "Bewegung";
 "Speed" = "Tempo";
 "%.0f min per orbit" = "%.0f min / Runde";
-"Place & Motion" = "Ort & Bewegung";
 "Zoom" = "Zoom";
 "Pitch" = "Neigung";
 "Heading" = "Blickrichtung";
@@ -160,14 +159,6 @@
 "Shows the Sun as it looks in hydrogen light, with a flowing surface and prominences. The motion is modelled; where the active regions sit on the side facing Earth comes from NASA's current image." = "Zeigt die Sonne so, wie sie im Wasserstofflicht aussieht, mit strömender Oberfläche und Protuberanzen. Die Bewegung ist gerechnet; wo die aktiven Regionen auf der erdzugewandten Seite sitzen, kommt aus der aktuellen Aufnahme der NASA.";
 "Some settings only affect Earth or the Sun." = "Manche Einstellungen wirken nur auf die Erde oder die Sonne.";
 "Live clouds are not available right now. Showing static clouds until they are back." = "Live-Wolken sind gerade nicht verfügbar. Bis sie zurück sind, siehst du statische Wolken.";
-"Pinned Places" = "Angepinnte Orte";
-"Show pinned places on the globe" = "Angepinnte Orte auf der Erde zeigen";
-"Pin this place" = "Diesen Ort anpinnen";
-"Show this place" = "Diesen Ort zeigen";
-"Pin “%@”" = "„%@“ anpinnen";
-"Search for a place above and click the pin, or pin the current place. Give each one a name and an icon of your choice." = "Suche oben einen Ort und klicke auf die Nadel, oder pinne den aktuellen Ort an. Name und Icon wählst du für jeden frei.";
-"Each pinned place gets a fine marker on the globe with its name and local time. Up to %d places." = "Jeder angepinnte Ort bekommt einen feinen Marker auf der Erde, mit Namen und Ortszeit. Bis zu %d Orte.";
-"Any name you like, such as the person who lives there" = "Ein Name deiner Wahl, etwa der Mensch, der dort wohnt";
 "Icon" = "Icon";
 "No Icon" = "Kein Icon";
 "Heart" = "Herz";
@@ -177,3 +168,11 @@
 "Work" = "Arbeit";
 "Travel" = "Reise";
 "Holiday" = "Urlaub";
+"Places & Motion" = "Orte & Bewegung";
+"Main Place" = "Hauptort";
+"Add Marker" = "Marker setzen";
+"Marker Set" = "Marker gesetzt";
+"Markers" = "Marker";
+"Show Markers on the Globe" = "Marker auf der Erde zeigen";
+"Add Place…" = "Ort hinzufügen …";
+"Each marker shows its name and local time on the globe. They don't change the view. Up to %d markers." = "Jeder Marker zeigt seinen Namen und die Ortszeit auf der Erde. Die Ansicht ändern sie nicht. Bis zu %d Marker.";
