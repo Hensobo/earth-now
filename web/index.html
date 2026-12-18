@@ -681,7 +681,8 @@ const eumetsatCloudsUrl = (layer = 'worldcloudmap_ir108') => `https://view.eumet
 // Tag ist, hilft das Bild im sichtbaren Licht (vis, nur der Bereich der Meteosat-Satelliten: Europa, Afrika,
 // Atlantik, Indischer Ozean): Was dort hell und farblos ist, ist Wolke. Schnee und Eiswolken sind in dem Bild
 // türkis und zählen hier nicht; Eiswolken sind kalt und stehen schon im Infrarot. Nachts und außerhalb dieses
-// Bereichs bleibt es beim Infrarot. Sonnenreflexe auf dem Meer können als Wolke durchgehen.
+// Bereichs bleibt es beim Infrarot, ebenso bei flach stehender Sonne (im Winter also in ganz Nordeuropa).
+// Sonnenreflexe auf dem Meer können als Wolke durchgehen.
 // An den Polen sieht kein Wettersatellit hin (dort ist das Bild weiß): Wie bei der ersten Quelle wird das
 // oberste und unterste Achtel mit dem gespiegelten Nachbarstreifen gefüllt.
 function cloudsFromInfrared(img, vis) {
@@ -761,10 +762,26 @@ function cloudsFromInfrared(img, vis) {
     const v = vx.getImageData(0, 0, W, H).data;
     const bright = new Uint8ClampedArray(256);
     for (let k = 0; k < 256; k++) bright[k] = 255 * Math.pow(Math.min(1, Math.max(0, (k - 80) / 110)), 0.8);
-    for (let y = cap; y < H - cap; y++) for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 4, r = v[i], gg = v[i + 1], b = v[i + 2];
-      const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
-      if (v[i + 3] > 200 && mx - mn < 25 && mx <= 252 && bright[mx] > alpha[y * W + x]) alpha[y * W + x] = bright[mx];
+    // Nur wo die Sonne hoch genug steht (voll ab 30°, gar nicht unter 17°): Bei flachem Licht wird das Bild
+    // körnig und heller Wüstensand farblos, beides ginge sonst als Wolke durch. Sonnenstand grob aus Datum und
+    // Uhrzeit (ohne Zeitgleichung, das Bild ist ohnehin bis zu einer Stunde alt).
+    const now = new Date(), day = (Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - Date.UTC(now.getUTCFullYear(), 0, 0)) / 864e5;
+    const decl = -23.44 * Math.PI / 180 * Math.cos(2 * Math.PI * (day + 10) / 365.24);
+    const sunLon = (12 - (now.getUTCHours() + now.getUTCMinutes() / 60)) * 15 * Math.PI / 180;
+    const cosH = new Float32Array(W);
+    for (let x = 0; x < W; x++) cosH[x] = Math.cos(((x + 0.5) / W * 2 - 1) * Math.PI - sunLon);
+    for (let y = cap; y < H - cap; y++) {
+      const lat = (0.5 - (y + 0.5) / H) * Math.PI, a0 = Math.sin(lat) * Math.sin(decl), a1 = Math.cos(lat) * Math.cos(decl);
+      for (let x = 0; x < W; x++) {
+        const high = Math.min(1, Math.max(0, (a0 + a1 * cosH[x] - 0.3) / 0.2));
+        if (high <= 0) continue;
+        const i = (y * W + x) * 4, r = v[i], gg = v[i + 1], b = v[i + 2];
+        const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+        if (v[i + 3] <= 200 || mx > 252) continue;
+        const grey = Math.min(1, Math.max(0, (40 - (mx - mn)) / 28));   // farblos: voll bis 12 Stufen Abstand, nichts ab 40
+        const a = bright[mx] * grey * high;
+        if (a > alpha[y * W + x]) alpha[y * W + x] = a;
+      }
     }
   }
   for (let y = 0; y < H; y++) {
