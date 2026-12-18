@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Earth Now：把此刻的地球设为你的 Mac 壁纸</title>
+<meta name="description" content="把你的 Mac 桌面变成此刻真实的地球：太阳所在之处是白天，夜幕之下城市亮起灯光，气象卫星的云图实时更新。免费、开源。">
+<meta name="theme-color" content="#05060d">
+<link rel="canonical" href="https://hensobo.github.io/earth-now/zh/">
+<link rel="alternate" hreflang="en" href="https://hensobo.github.io/earth-now/">
+<link rel="alternate" hreflang="zh-Hans" href="https://hensobo.github.io/earth-now/zh/">
+<link rel="alternate" hreflang="x-default" href="https://hensobo.github.io/earth-now/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Earth Now">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="Earth Now：把此刻的地球设为你的 Mac 壁纸">
+<meta property="og:description" content="真实的地球，就在此刻，就在你的桌面图标后面。免费、开源。">
+<meta property="og:url" content="https://hensobo.github.io/earth-now/zh/">
+<meta property="og:image" content="https://hensobo.github.io/earth-now/assets/screenshots/social-preview.png?v=2">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="地球一半是白天，一半是夜晚，夜面亮起城市灯光">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Earth Now：把此刻的地球设为你的 Mac 壁纸">
+<meta name="twitter:description" content="真实的地球，就在此刻，就在你的桌面图标后面。免费、开源。">
+<meta name="twitter:image" content="https://hensobo.github.io/earth-now/assets/screenshots/social-preview.png?v=2">
+<link rel="icon" href="../favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="../assets/icon/favicon-64.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="../assets/icon/apple-touch-icon.png">
+<link rel="preload" href="../assets/fonts/bricolage-200_800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/screenshots/views/side-view.jpg" as="image" media="(min-width: 761px)" fetchpriority="high">
+<link rel="preload" href="../assets/screenshots/views/whole-earth.jpg" as="image" media="(max-width: 760px)" fetchpriority="high">
+<link rel="stylesheet" href="../assets/css/site.css?v=20261214">
+<script>document.documentElement.classList.add('js','over-hero')</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Earth Now",
+  "description": "一款适用于 macOS 的实时地球壁纸，有真实阳光、城市灯光和实时卫星云图。",
+  "inLanguage": "zh-Hans",
+  "operatingSystem": "macOS 13 及以上",
+  "applicationCategory": "UtilitiesApplication",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "downloadUrl": "https://github.com/Hensobo/earth-now/releases/latest/download/EarthNow.dmg",
+  "screenshot": "https://hensobo.github.io/earth-now/assets/screenshots/desktop-menu.jpg",
+  "license": "https://opensource.org/licenses/MIT",
+  "author": { "@type": "Person", "name": "Henning Sobota" }
+}
+</script>
+<script defer src="../assets/vendor/gsap.min.js"></script>
+<script defer src="../assets/vendor/ScrollTrigger.min.js"></script>
+<script defer src="../assets/vendor/SplitText.min.js"></script>
+<script defer src="../assets/vendor/lenis.min.js"></script>
+<script defer src="../assets/js/site.js?v=20261214"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">跳到主要内容</a>
+<div class="sky" aria-hidden="true"></div>
+<!-- The app's own renderer (web/index.html), transparent, behind the whole page. site.js sets src. -->
+<iframe class="earth-layer" data-earth title="实时渲染出地球此刻的样子" tabindex="-1" aria-hidden="true"></iframe>
+
+<header class="top">
+  <div class="wrap top__in">
+    <a class="brand" href="../" aria-label="Earth Now，首页"><img src="../assets/icon/app-icon-128.png" alt="" width="30" height="30">Earth Now</a>
+    <p class="clock mono" aria-live="off">
+      <span><span data-clock>本地时间</span> <span data-place></span></span>
+      <span class="clock__ahead" data-ahead>实时</span>
+    </p>
+    <nav aria-label="主导航">
+      <a class="roll" href="#features"><span>功能</span><span aria-hidden="true">功能</span></a>
+      <a class="roll" href="#views"><span>视角</span><span aria-hidden="true">视角</span></a>
+      <a class="roll" href="#faq"><span>常见问题</span><span aria-hidden="true">常见问题</span></a>
+      <a class="roll gh" href="https://github.com/Hensobo/earth-now" aria-label="GitHub 上的 Earth Now"><span>GitHub</span><span aria-hidden="true">GitHub</span></a>
+      <a class="lang" href="../" hreflang="en" lang="en">English</a>
+      <a class="btn btn--sm" href="#download">下载</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <section class="hero on-space" aria-labelledby="hero-title" data-hero>
+    <div class="hero__stage">
+      <picture><source media="(min-width: 761px)" srcset="../assets/screenshots/views/side-view.jpg"><img class="hero__still" src="../assets/screenshots/views/whole-earth.jpg" width="2880" height="1800" alt="" fetchpriority="high"></picture>
+      <div class="hero__scrim"></div>
+      <div class="wrap hero__content">
+        <a class="ph-award" href="https://www.producthunt.com/products/earth-now" target="_blank" rel="noopener noreferrer" data-intro-soft><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.3 7 21l5-2.6 5 2.6-1.5-7.7"/></svg><b>Product Hunt 当日第 4 名</b></a>
+        <h1 id="hero-title" class="display" data-intro data-wght><span class="line"><span>此刻的</span></span> <span class="line"><span>地球。</span></span></h1>
+        <div class="hero__lower">
+          <p class="hero__lead" data-intro-soft>一款适用于你 Mac 的实时壁纸。太阳升起处是白天，夜里城市亮起，真实的云层来自气象卫星。</p>
+          <div class="hero__cta" data-intro-soft>
+            <a class="btn" href="https://github.com/Hensobo/earth-now/releases/latest/download/EarthNow.dmg">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+              下载 Mac 版
+            </a>
+            <a class="btn btn--ghost" href="#features">看看它能做什么</a>
+          </div>
+        </div>
+        <p class="hero__meta mono" data-intro-soft>
+          <span><span class="live-dot" aria-hidden="true"></span>太阳正位于 <b data-subsolar>真实位置</b></span>
+          <span>免费开源 &middot; 支持 macOS 13 及以上</span>
+          <span class="hint">滚动可让时间前移</span>
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec statement" aria-label="Earth Now 是什么">
+    <div class="wrap grid">
+      <p class="big" data-rise>此刻，太阳正从<span class="live-city" data-sunrise>利马</span>升起，并从<span class="live-city" data-sunset>雅加达</span>落下。Earth Now 把这一刻留在你的桌面图标后面，精准到分钟，一天中的每一分钟都是如此。</p>
+      <p class="aside" data-rise>本页运行着与 app 相同的太阳计算。当你滚动页面时，这里的时钟最多会前移一整天，页面颜色则随<span data-place-name>你的时区</span>上方的天色变化。</p>
+    </div>
+  </section>
+
+  <section class="sec index" id="features" aria-labelledby="f-title">
+    <div class="wrap">
+      <div class="index__head">
+        <h2 id="f-title" class="display" data-rise>你能得到什么</h2>
+        <p data-rise>它安静地待在你的图标下方。扫一眼就能知道哪里是清晨，哪里是夜晚，哪里有大风暴。</p>
+      </div>
+      <ul class="rows">
+        <li class="row" data-preview="../assets/screenshots/views/whole-earth.jpg"><div class="row__in">
+          <img class="thumb" src="../assets/screenshots/views/whole-earth.jpg" width="2880" height="1800" alt="" loading="lazy">
+          <h3>真实阳光</h3>
+          <p>太阳的位置由日期和时间推算，就在你的 Mac 上算出。曙暮光、海面上的太阳耀光、薄薄的蓝色大气层。</p>
+          <p class="spec mono"><b>0.01&deg;</b><span>太阳位置精度</span></p>
+        </div></li>
+        <li class="row" data-preview="../assets/screenshots/views/live-clouds.jpg"><div class="row__in">
+          <img class="thumb" src="../assets/screenshots/views/live-clouds.jpg" width="2880" height="1800" alt="" loading="lazy">
+          <h3>实时云图</h3>
+          <p>云图来自气象卫星。离线了？内置云图会接替，直到你重新联网。</p>
+          <p class="spec mono"><b>每 3 小时</b><span>更新的卫星云图</span></p>
+        </div></li>
+        <li class="row" data-preview="../assets/screenshots/views/city-lights.jpg"><div class="row__in">
+          <img class="thumb" src="../assets/screenshots/views/city-lights.jpg" width="2880" height="1800" alt="" loading="lazy">
+          <h3>城市灯光</h3>
+          <p>夜面亮起城市灯光，取自 NASA 黑色弹珠的卫星影像。</p>
+          <p class="spec mono"><b>NASA</b><span>Black Marble 2016</span></p>
+        </div></li>
+        <li class="row" data-preview="../assets/screenshots/views/side-view.jpg"><div class="row__in">
+          <img class="thumb" src="../assets/screenshots/views/side-view.jpg" width="2880" height="1800" alt="" loading="lazy">
+          <h3>你的视角</h3>
+          <p>整个地球、近景、地平线、侧视或远景。调整缩放、倾斜和取景，然后保存成你自己的视角。</p>
+          <p class="spec mono"><b>5&nbsp;+&nbsp;你的</b><span>视角</span></p>
+        </div></li>
+        <li class="row" data-preview="../assets/screenshots/planets/aurora.jpg"><div class="row__in">
+          <img class="thumb" src="../assets/screenshots/planets/aurora.jpg" width="2880" height="1800" alt="" loading="lazy">
+          <h3>极光</h3>
+          <p>夜面的北极光和南极光，只在 NOAA 的实时极光临近预报看到它们时才出现。打开 3D 极光，它们会在地平线上立起如帘幕。</p>
+          <p class="spec mono"><b>NOAA</b><span>实时极光临近预报</span></p>
+        </div></li>
+        <li class="row" data-preview="../assets/screenshots/planets/iss-chase.jpg"><div class="row__in">
+          <img class="thumb" src="../assets/screenshots/planets/iss-chase.jpg" width="2880" height="1800" alt="" loading="lazy">
+          <h3>国际空间站，实时</h3>
+          <p>空间站在它真实所在的位置，带轨道和 NASA 的 3D 模型。跟在它后面飞行，或者让 app 告诉你它下一次何时从你的地点上空掠过。</p>
+          <p class="spec mono"><b>2 个视角</b><span>追随国际空间站、国际空间站上方</span></p>
+        </div></li>
+        <li class="row" data-preview="../assets/screenshots/views/night-sky.jpg"><div class="row__in">
+          <img class="thumb" src="../assets/screenshots/views/night-sky.jpg" width="2880" height="1800" alt="" loading="lazy">
+          <h3>真实的夜空</h3>
+          <p>约 9,000 颗恒星，位置真实，银河就在它们背后。打开星座，Earth Now 会绘出星座图形，并标出梅西耶天体的名称。</p>
+          <p class="spec mono"><b>88</b><span>星座</span></p>
+        </div></li>
+        <li class="row" data-preview="../assets/screenshots/views/place-day.jpg"><div class="row__in">
+          <img class="thumb" src="../assets/screenshots/views/place-day.jpg" width="2880" height="1800" alt="" loading="lazy">
+          <h3>你的地点</h3>
+          <p>搜索任意城市或地址，相机就会滑翔过去。然后环绕、定点上空，或跟随太阳。</p>
+          <p class="spec mono"><b>3 种方式</b><span>环绕、定点、跟随</span></p>
+        </div></li>
+        <li class="row" data-preview="../assets/screenshots/views/far-out.jpg"><div class="row__in">
+          <img class="thumb" src="../assets/screenshots/views/far-out.jpg" width="2880" height="1800" alt="" loading="lazy">
+          <h3>省电</h3>
+          <p>它只在有东西移动时绘制一帧。被遮挡或休眠的显示器会完全暂停。</p>
+          <p class="spec mono"><b>&lt;&nbsp;1&nbsp;fps</b><span>多数视角下</span></p>
+        </div></li>
+        <li class="row" data-preview="../assets/screenshots/desktop-menu.jpg"><div class="row__in">
+          <img class="thumb" src="../assets/screenshots/desktop-menu.jpg" width="2880" height="1800" alt="" loading="lazy">
+          <h3>每台显示器</h3>
+          <p>每台显示器一个地球，每个空间都有，就在你的图标下方。点击会直接穿透到桌面。</p>
+          <p class="spec mono"><b>所有显示器</b><span>与空间</span></p>
+        </div></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="sec views" id="views" aria-labelledby="v-title">
+    <div class="wrap">
+      <div class="views__head">
+        <h2 id="v-title" class="display" data-rise>六种取景方式</h2>
+        <p data-rise>这里的每张图都是 Earth Now 的真实渲染结果，与你桌面上看到的完全一致。极光的位置取自 NOAA 在 2026 年 12 月 10 日观测到的情况。</p>
+      </div>
+      <div class="wall">
+        <figure class="shot shot--a" data-rise-img>
+          <span class="shot__frame"><img src="../assets/screenshots/views/whole-earth.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="整个地球：太平洋一侧是白天，北美洲的城市亮着夜晚的灯光，北极周围环绕一圈绿色极光"></span>
+          <figcaption><b>整个地球</b><span class="mono">白天、夜晚，以及两者之间的晨昏线</span></figcaption>
+        </figure>
+        <figure class="shot shot--b" data-rise-img>
+          <span class="shot__frame"><img src="../assets/screenshots/views/close-up.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="北极夜间的近景，格陵兰与环绕极点的绿色极光带"></span>
+          <figcaption><b>近景</b><span class="mono">北极上空的极光</span></figcaption>
+        </figure>
+        <figure class="shot shot--c" data-rise-img>
+          <span class="shot__frame"><img src="../assets/screenshots/views/horizon-aurora.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="夜间沿地平线的低视角：绿色帘幕般的极光立在挪威海上空"></span>
+          <figcaption><b>地平线</b><span class="mono">地平线上方的 3D 极光</span></figcaption>
+        </figure>
+        <figure class="shot shot--d" data-rise-img>
+          <span class="shot__frame"><img src="../assets/screenshots/views/city-lights.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="夜晚欧洲的城市灯光，北方地平线上有一道绿色极光带"></span>
+          <figcaption><b>城市灯光</b><span class="mono">夜晚的欧洲，北方的极光</span></figcaption>
+        </figure>
+        <figure class="shot shot--e" data-rise-img>
+          <span class="shot__frame"><img src="../assets/screenshots/views/side-view.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="地球位于画面右侧，北美洲是白天，画面中还有国际空间站的轨道和格陵兰周围的极光"></span>
+          <figcaption><b>侧视</b><span class="mono">给你的图标留出位置</span></figcaption>
+        </figure>
+        <figure class="shot shot--f" data-rise-img>
+          <span class="shot__frame"><img src="../assets/screenshots/views/far-out.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="漆黑太空中远处一个小小的地球，围着一圈绿色极光"></span>
+          <figcaption><b>远景</b><span class="mono">安静，极简</span></figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec mac" aria-labelledby="m-title">
+    <div class="wrap grid">
+      <figure class="mac__img" data-rise-img style="margin:0">
+        <img src="../assets/screenshots/desktop-menu.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="一个 Mac 桌面：从侧面看到地球，北美洲是白天，菜单栏里打开了 Earth Now 菜单">
+      </figure>
+      <div class="mac__text">
+        <h2 id="m-title" data-rise>常驻菜单栏</h2>
+        <p data-rise>点击地球图标即可切换视角和运动。设置窗口带实时预览，每一次改动都会立即应用到桌面。</p>
+        <ul class="mono">
+          <li><span>设置</span><span>&#8984;,</span></li>
+          <li><span>登录时打开</span><span>一键即可</span></li>
+          <li><span>语言</span><span>英语、德语、中文</span></li>
+        </ul>
+      </div>
+      <div class="mac__small">
+        <figure style="margin:0" data-rise-img><img src="../assets/screenshots/desktop-settings.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="Earth Now 设置窗口，包含实时预览、视角、地点搜索和运动选项"><figcaption>带实时预览的设置窗口</figcaption></figure>
+        <figure style="margin:0" data-rise-img><img src="../assets/screenshots/desktop-settings-display.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="设置窗口的下半部分：旋转、视场角、取景、云层和显示画质"><figcaption>取景、云层与画质</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec facts" aria-labelledby="n-title">
+    <div class="wrap">
+      <h2 id="n-title" class="sr">Earth Now 的数字</h2>
+      <ul>
+        <li data-rise><span class="num">8K</span><p>昼面使用 NASA 蓝色弹珠纹理，含地形起伏与海底地貌。极致细节会在你的地点周围进一步提升清晰度。</p></li>
+        <li data-rise><span class="num">3<small>h</small></span><p>两张新的气象卫星云图之间的间隔。</p></li>
+        <li data-rise><span class="num">0</span><p>账户、广告或跟踪器。app 从不向任何服务器回传数据。</p></li>
+        <li data-rise><span class="num">26<small>MB</small></span><p>下载体积。可在 Apple Silicon 与 Intel 上运行。</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="sec get" id="download" aria-labelledby="d-title">
+    <div class="wrap">
+      <h2 id="d-title" class="display" data-rise>把地球带回家。</h2>
+      <div class="get__row">
+        <div class="get__cta">
+          <div class="actions">
+            <a class="btn" href="https://github.com/Hensobo/earth-now/releases/latest/download/EarthNow.dmg">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+              下载 Mac 版
+            </a>
+            <a class="btn btn--ghost" href="https://github.com/Hensobo/earth-now/releases">版本说明</a>
+          </div>
+          <p class="reqs mono"><span>macOS 13 Ventura 及以上</span><span>Apple Silicon 与 Intel</span><span>免费，MIT License</span></p>
+          <figure class="clip" data-rise>
+            <video class="clip__v" style="display:block;width:100%;max-width:100%;height:auto" src="../assets/video/first-launch.mp4" poster="../assets/video/first-launch-poster.jpg" width="1280" height="800" autoplay muted loop playsinline preload="metadata" aria-label="视频：在 macOS 15 上确认首次打开。点击“完成”，打开“系统设置”中的“隐私与安全性”，点击“仍要打开”，输入密码后再次点击“仍要打开”。"></video>
+            <figcaption class="mono"><span>在 macOS 15 上首次启动？三次点击，20 秒。</span> <a class="link" href="#first-launch">以文字查看步骤</a></figcaption>
+          </figure>
+          <p class="win" id="windows"><b>Windows 版是下一步。</b> 想知道何时发布，<a class="link" href="https://github.com/Hensobo/earth-now">在 GitHub 上关注这个项目</a>（Watch、Custom、Releases）。</p>
+          <p class="win" id="support"><b>喜欢它？</b> <a class="link" href="https://ko-fi.com/earthnow">在 Ko-fi 上请我喝杯咖啡</a>。第一个目标是 Apple 的开发者会员资格，这样首次启动时的警告就会消失。</p>
+        </div>
+        <ol class="steps">
+          <li><h3>下载</h3><p>用按钮获取 <code>EarthNow.dmg</code>。</p></li>
+          <li><h3>安装</h3><p>打开 DMG，把 Earth Now 拖到“应用程序”。</p></li>
+          <li><h3>打开</h3><p>从“应用程序”启动它。菜单栏里会出现一个地球。就这样。</p></li>
+        </ol>
+        <details class="help" id="first-launch">
+          <summary>“Apple 无法验证‘Earth Now’”？这里有解决办法。</summary>
+          <div class="help__body">
+            <p style="margin-bottom:12px">Earth Now 是免费的，而且（目前还）没有加入 Apple 的付费开发者计划，所以 macOS 会要求你确认首次启动（<a class="link" href="#support">捐助</a>正用于改变这一点）。只需一次：</p>
+            <ol>
+              <li>打开 Earth Now。警告出现时，点击 <b>完成</b>。</li>
+              <li>打开 <b>系统设置 › 隐私与安全性</b>，向下滚动到 <b>安全性</b>。</li>
+              <li>在“Earth Now 已被阻止”旁，点击 <b>仍要打开</b>并确认。</li>
+            </ol>
+            <p>在 macOS 13 和 14 上，你也可以右键点击 app，选择 <b>打开</b>并确认。在终端中运行：<code>xattr -dr com.apple.quarantine /Applications/EarthNow.app</code></p>
+            <p>源码是公开的，每个版本都由 GitHub Actions 直接从源码构建。</p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec faq" id="faq" aria-labelledby="q-title">
+    <div class="wrap grid">
+      <div class="faq__head"><h2 id="q-title" data-rise>问题，都有答案</h2></div>
+      <div class="faq__list">
+        <details><summary>会很耗电吗？</summary><p>几乎不会。它只在屏幕上有东西移动时绘制新的帧，多数视角下每秒不到一次。被全屏 app 遮住或休眠的显示器会完全暂停。想要丝般顺滑的运动？在设置中开启最高画质。</p></details>
+        <details><summary>它会替换我的壁纸吗？</summary><p>不会。Earth Now 会在你的壁纸和图标之间加上自己的图层。退出 app，原来的壁纸立刻回来。</p></details>
+        <details><summary>多个显示器和空间？</summary><p>每台显示器都有自己的地球，切换空间时它仍待在原位。插上或拔掉显示器，Earth Now 也会跟着调整。</p></details>
+        <details><summary>没有网络时会怎样？</summary><p>一切照常工作。太阳的位置在本机计算；实时云图加载不了时，内置云图会接替。国际空间站会按 app 自带的轨道继续飞行。稍后它会自行重试，不会打扰你。</p></details>
+        <details><summary>极光是真实的吗？</summary><p>极光的位置和亮度来自 NOAA 的极光临近预报，每 30 分钟刷新一次。NOAA 没有看到的地方，Earth Now 也不显示。帘幕的细致形态由 app 绘制。你可以在设置里关闭极光和国际空间站。</p></details>
+        <details><summary>怎么让它自动启动？</summary><p>点击菜单栏里的地球，选择 <b>登录时打开</b>。</p></details>
+        <details><summary>怎么卸载？</summary><p>从地球菜单里选择 <b>退出 Earth Now</b>（如果用过“登录时打开”，先把它关掉），然后把 app 从“应用程序”移到“废纸篓”。想连设置一起删掉，就删除 <code>~/Library/Preferences/io.github.hensobo.earthnow.plist</code>。</p></details>
+        <details><summary>为什么不在 App Store 上？</summary><p>还没有。上架 App Store 和公证都需要付费的 Apple 开发者会员资格。目前 Earth Now 就在这里免费提供，从源码公开构建。<a class="link" href="https://ko-fi.com/earthnow">Ko-fi</a> 上的捐助会优先用于支付这笔会员资格的费用。</p></details>
+        <details><summary>真的免费吗？</summary><p>是的。这是一个 MIT License 下的免费开源业余项目。没有广告，没有账户，没有跟踪。发现 bug 或有想法？<a class="link" href="https://github.com/Hensobo/earth-now/issues/new/choose">在 GitHub 上提交 issue</a>。如果你想支持它，也可以<a class="link" href="https://ko-fi.com/earthnow">在 Ko-fi 上请我喝杯咖啡</a>。</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot__links">
+      <a class="btn" href="https://github.com/Hensobo/earth-now/releases/latest/download/EarthNow.dmg">下载 Mac 版</a>
+      <nav aria-label="页脚导航">
+        <a href="https://github.com/Hensobo/earth-now">GitHub</a>
+        <a href="https://github.com/Hensobo/earth-now/releases">版本</a>
+        <a href="https://ko-fi.com/earthnow">在 Ko-fi 上支持</a>
+        <a href="info/">隐私与致谢</a>
+        <a href="https://github.com/Hensobo/earth-now/blob/main/LICENSE">MIT License</a>
+      </nav>
+    </div>
+    <p class="foot__mark display" aria-hidden="true" data-wght>Earth Now</p>
+    <div class="foot__small">
+      <p>&copy; 2026 <a class="link" href="https://hensobo.com">Henning Sobota</a>。地球影像：NASA Earth Observatory。实时云图：包含经修改的 EUMETSAT 数据，经由 live-cloud-maps。与 NASA、EUMETSAT 及 Apple 无隶属关系。Mac 和 macOS 是 Apple Inc. 的商标。</p>
+      <p class="mono">不用 Cookie，不设跟踪器，不加载外部字体。</p>
+    </div>
+  </div>
+</footer>
+
+<div class="preview" aria-hidden="true"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="16" height="10"></div>
+</body>
+</html>
