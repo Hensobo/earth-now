@@ -581,9 +581,9 @@ final class Store: ObservableObject {
     var canPin: Bool { config.pins.count < Pin.limit }
 
     /// `name`: a name of one's own (a friend, anything); without it the marker carries the name of the place.
-    func pin(_ p: Place, name: String? = nil) {
+    func pin(_ p: Place, name: String? = nil, icon: String? = nil) {
         guard canPin, !isPinned(lat: p.lat, lon: p.lon) else { return }
-        config.pins.append(Pin(name: name ?? p.name, lat: p.lat, lon: p.lon, tz: p.tz, place: p.name))
+        config.pins.append(Pin(name: name ?? p.name, lat: p.lat, lon: p.lon, tz: p.tz, place: p.name, icon: icon))
         config.showPins = true
     }
 
@@ -861,6 +861,7 @@ final class SettingsUIState: ObservableObject {
     /// The search field for a new marker is open
     @Published var addingPin = false
     @Published var newPinName = ""
+    @Published var newPinIcon: String? = nil
     /// Debug/CI: EARTHNOW_SETTINGS_TAB=<name> opens that page; EARTHNOW_SETTINGS_SCROLL=bottom opens "Display",
     /// which used to be the end of the long list.
     @Published var tab: SettingsTab = {
@@ -1095,24 +1096,7 @@ struct SettingsView: View {
             }
             ForEach(store.config.pins) { p in
                 HStack(spacing: 10) {
-                    Menu {
-                        Button(L("No Icon")) { setIcon(nil, of: p) }
-                        Divider()
-                        ForEach(Pin.icons, id: \.id) { i in
-                            Button { setIcon(i.id, of: p) } label: { Label(i.title, systemImage: i.symbol) }
-                        }
-                    } label: {
-                        ZStack {
-                            Circle().fill(Color.primary.opacity(0.1))
-                            if let icon = Pin.icons.first(where: { $0.id == p.icon }) {
-                                Image(systemName: icon.symbol).font(.system(size: 12))
-                            } else {
-                                Circle().fill(Color.primary.opacity(0.75)).frame(width: 6, height: 6)
-                            }
-                        }
-                        .frame(width: 26, height: 26)
-                    }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(L("Icon"))
+                    iconMenu(p.icon) { setIcon($0, of: p) }
                     TextField(L("Name"), text: Binding(
                         get: { p.name },
                         set: { name in
@@ -1129,6 +1113,7 @@ struct SettingsView: View {
             if ui.addingPin {
                 // A new marker: a name of one's own (free text) and where it is
                 HStack {
+                    iconMenu(ui.newPinIcon) { ui.newPinIcon = $0 }
                     TextField(L("Name"), text: $ui.newPinName, prompt: Text(L("Name, such as a friend's (optional)")))
                         .textFieldStyle(.roundedBorder).labelsHidden().focused($addFocus, equals: .name)
                         .onSubmit { addFocus = .place }
@@ -1141,7 +1126,7 @@ struct SettingsView: View {
                 ForEach(pinSearch.results, id: \.self) { r in
                     searchResult(r) {
                         let name = ui.newPinName.trimmingCharacters(in: .whitespaces)
-                        pinSearch.resolve(r) { store.pin($0, name: name.isEmpty ? nil : name); stopAdding() }
+                        pinSearch.resolve(r) { store.pin($0, name: name.isEmpty ? nil : name, icon: ui.newPinIcon); stopAdding() }
                     }
                 }
             } else {
@@ -1154,9 +1139,26 @@ struct SettingsView: View {
         }
     }
 
+    /// The icon of a marker: a pull-down button that shows the current sign, with every sign pictured in its menu.
+    /// (Without an icon the globe shows a plain dot, so the button shows one too.)
+    private func iconMenu(_ current: String?, set: @escaping (String?) -> Void) -> some View {
+        Menu {
+            Button { set(nil) } label: { Label(L("No Icon"), systemImage: "smallcircle.filled.circle") }
+            Divider()
+            ForEach(Pin.icons, id: \.id) { i in
+                Button { set(i.id) } label: { Label(i.title, systemImage: i.symbol) }
+            }
+        } label: {
+            Image(systemName: Pin.icons.first { $0.id == current }?.symbol ?? "smallcircle.filled.circle")
+        }
+        .labelStyle(.titleAndIcon)   // macOS menus leave the pictures out otherwise
+        .fixedSize().help(L("Icon"))
+    }
+
     private func stopAdding() {
         ui.addingPin = false
         ui.newPinName = ""
+        ui.newPinIcon = nil
         pinSearch.query = ""
     }
 
