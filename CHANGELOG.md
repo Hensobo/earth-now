@@ -4,7 +4,7 @@ All notable changes to Earth Now are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.1.2] - unreleased
+## [1.1.2] - 2026-12-18
 
 ### Fixed
 - Live clouds: when the cloud map arrives broken (a nearly white sheet that traces the continents),
