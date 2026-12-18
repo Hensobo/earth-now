@@ -167,5 +167,15 @@
 "Pin this place" = "固定此地点";
 "Show this place" = "显示此地点";
 "Pin “%@”" = "固定“%@”";
-"Search for a place above and click the pin, or pin the current place." = "在上方搜索地点并点击图钉，或固定当前地点。";
-"Each pinned place gets a dot on the globe with its name and local time. Up to %d places." = "每个已固定的地点会在地球上显示一个圆点，并附名称和当地时间。最多 %d 个地点。";
+"Search for a place above and click the pin, or pin the current place. Give each one a name and an icon of your choice." = "在上方搜索地点并点击图钉，或固定当前地点。每个地点的名称和图标都可自由设置。";
+"Each pinned place gets a fine marker on the globe with its name and local time. Up to %d places." = "每个已固定的地点会在地球上显示一个纤细的标记，并附名称和当地时间。最多 %d 个地点。";
+"Any name you like, such as the person who lives there" = "任意名称，例如住在那里的人";
+"Icon" = "图标";
+"No Icon" = "无图标";
+"Heart" = "爱心";
+"Home" = "家";
+"Person" = "人物";
+"Family" = "家人";
+"Work" = "工作";
+"Travel" = "旅行";
+"Holiday" = "度假";

@@ -165,5 +165,15 @@
 "Pin this place" = "Diesen Ort anpinnen";
 "Show this place" = "Diesen Ort zeigen";
 "Pin “%@”" = "„%@“ anpinnen";
-"Search for a place above and click the pin, or pin the current place." = "Suche oben einen Ort und klicke auf die Nadel, oder pinne den aktuellen Ort an.";
-"Each pinned place gets a dot on the globe with its name and local time. Up to %d places." = "Jeder angepinnte Ort bekommt einen Punkt auf der Erde, mit Namen und Ortszeit. Bis zu %d Orte.";
+"Search for a place above and click the pin, or pin the current place. Give each one a name and an icon of your choice." = "Suche oben einen Ort und klicke auf die Nadel, oder pinne den aktuellen Ort an. Name und Icon wählst du für jeden frei.";
+"Each pinned place gets a fine marker on the globe with its name and local time. Up to %d places." = "Jeder angepinnte Ort bekommt einen feinen Marker auf der Erde, mit Namen und Ortszeit. Bis zu %d Orte.";
+"Any name you like, such as the person who lives there" = "Ein Name deiner Wahl, etwa der Mensch, der dort wohnt";
+"Icon" = "Icon";
+"No Icon" = "Kein Icon";
+"Heart" = "Herz";
+"Home" = "Zuhause";
+"Person" = "Person";
+"Family" = "Familie";
+"Work" = "Arbeit";
+"Travel" = "Reise";
+"Holiday" = "Urlaub";

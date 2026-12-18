@@ -12,17 +12,18 @@
     font: 600 11px/1 -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: .08em;
     text-shadow: 0 1px 3px rgba(0,0,0,.9); white-space: nowrap;
   }
-  .pin { position: fixed; left: 0; top: 0; pointer-events: none; display: none; }
-  .pin i {
-    position: absolute; left: -3.5px; top: -3.5px; width: 7px; height: 7px; border-radius: 50%;
-    background: #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.55), 0 0 6px rgba(0,0,0,.6);
+  /* Angepinnte Orte: feiner Strich vom Ort in den Himmel, am Ende Zeichen, Name und Ortszeit (im Ton der Sternbilder) */
+  #pins > svg { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; overflow: visible; }
+  #pins line { stroke: rgb(196,214,255); stroke-width: 1.2; stroke-linecap: round; }
+  #pins circle { fill: rgb(214,227,255); }
+  .pin {
+    position: fixed; left: 0; top: 0; pointer-events: none; display: none; white-space: nowrap; height: 14px;
+    color: rgba(214,227,255,.95); font: 600 10.5px/14px -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", sans-serif;
+    letter-spacing: .11em; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 7px rgba(0,0,0,.75);
   }
-  .pin span {
-    position: absolute; top: -7px; white-space: nowrap; color: rgba(255,255,255,.92);
-    font: 600 12px/14px -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: .02em;
-    text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 8px rgba(0,0,0,.7);
-  }
-  .pin b { font-weight: 500; color: rgba(255,255,255,.7); margin-left: 6px; font-variant-numeric: tabular-nums; }
+  #pins .pin svg { position: static; width: 11px; height: 11px; margin: 0 5px -1.5px 0; fill: currentColor; filter: drop-shadow(0 1px 2px rgba(0,0,0,.9)); }
+  #pins .pin svg.heart { fill: rgb(255,150,170); }
+  .pin b { font-weight: 500; color: rgba(214,227,255,.68); margin-left: 7px; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
   #hud {
     position: fixed; left: 32px; bottom: 28px; color: rgba(255,255,255,.55);
     font: 500 13px/1.5 -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: .02em;
@@ -69,7 +70,7 @@ import { ISS } from './iss.js';
 //   skyLabels  Sternbilder (Linien und Namen) und Deep-Sky-Objekte beschriften (0/1)
 //   pins     angepinnte Orte auf der Erde: Punkt, Name und Ortszeit. Die App schickt eine Liste
 //            [{name, lat, lon, tz}], tz = IANA-Zeitzone (ohne sie steht nur der Name da).
-//            Im Browser: pins=Name,lat,lon,tz;Name,lat,lon,tz   showPins (0/1) blendet sie aus
+//            Im Browser: pins=Name,lat,lon,tz,icon;…   icon = heart | home | star | person | people | work | plane | sun   showPins (0/1) blendet sie aus
 //   transparent=1  ohne Sterne und Hintergrund (für die Website, die Erde liegt über der Seitenfarbe)
 //   sunoff   im sun-Modus: Kamera so viele Grad östlich des Sonnenpunkts (-90 = Tag/Nacht-Grenze in der Mitte)
 //   dpr      maximale Pixeldichte (0 = automatisch)
@@ -85,7 +86,7 @@ const cfg = {
 for (const [k, v] of P) {
   if (!(k in cfg)) continue;
   if (k === 'pins') {
-    cfg.pins = v.split(';').filter(Boolean).map(t => { const [name, lat, lon, tz] = t.split(','); return { name, lat: +lat, lon: +lon, tz }; });
+    cfg.pins = v.split(';').filter(Boolean).map(t => { const [name, lat, lon, tz, icon] = t.split(','); return { name, lat: +lat, lon: +lon, tz, icon }; });
     continue;
   }
   cfg[k] = typeof cfg[k] === 'number' ? +v : typeof cfg[k] === 'boolean' ? v === '1' : v;
@@ -1880,8 +1881,21 @@ function placeIssLabel() {
 }
 
 // --- Angepinnte Orte ---------------------------------------------------------
-// Punkt, Name und Ortszeit auf der Erde. Orte auf der abgewandten Seite bleiben unsichtbar.
+// Ein feiner Strich ragt vom Ort in den Himmel, an seinem Ende stehen Zeichen (frei wählbar), Name und Ortszeit.
+// Orte auf der abgewandten Seite bleiben unsichtbar, samt Strich; zum Erdrand hin blenden sie weich aus.
+const PIN_ICONS = {
+  heart: 'M12 20.6C7.2 17.3 2.6 13.4 2.6 8.9c0-2.8 2.1-4.9 4.8-4.9 1.8 0 3.5.9 4.6 2.6C13.1 4.9 14.8 4 16.6 4c2.7 0 4.8 2.1 4.8 4.9 0 4.5-4.6 8.4-9.4 11.7z',
+  home: 'M12 3.2 2.4 11.4h2.7v8.9h5.1v-5.6h3.6v5.6h5.1v-8.9h2.7z',
+  star: 'M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z',
+  person: 'M12 11.6a4.1 4.1 0 1 0 0-8.2 4.1 4.1 0 0 0 0 8.2zm0 2.1c-4.5 0-8 2.2-8 5.1v1.8h16v-1.8c0-2.9-3.5-5.1-8-5.1z',
+  people: 'M8.4 11.4a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8.1.6a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.4 13.3c-3.8 0-6.9 1.9-6.9 4.5v1.8h13.8v-1.8c0-2.6-3.1-4.5-6.9-4.5zm8.1.6c-.6 0-1.2.1-1.7.2 1.4 1 2.3 2.3 2.3 3.8v1.7h5.4v-1.6c0-2.3-2.7-4.1-6-4.1z',
+  work: 'M9.3 4.2h5.4c.9 0 1.6.7 1.6 1.6v1.5H20c.9 0 1.6.7 1.6 1.6v9.3c0 .9-.7 1.6-1.6 1.6H4c-.9 0-1.6-.7-1.6-1.6V8.9c0-.9.7-1.6 1.6-1.6h3.7V5.8c0-.9.7-1.6 1.6-1.6zm.4 3.1h4.6V6.2H9.7z',
+  plane: 'M20.8 3.2c-.9-.9-2.5-.7-3.6.4l-3.4 3.4-9-2.3-1.7 1.7 7.3 4-3.3 3.3-2.7-.4-1.3 1.3 3.5 1.8 1.8 3.5 1.3-1.3-.4-2.7 3.3-3.3 4 7.3 1.7-1.7-2.3-9 3.4-3.4c1.1-1.1 1.3-2.7.4-3.6z',
+  sun: 'M12 7.2a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6zM11 1.8h2v3.4h-2zm0 17h2v3.4h-2zM1.8 11h3.4v2H1.8zm17 0h3.4v2h-3.4zM4.1 5.5l1.4-1.4 2.4 2.4-1.4 1.4zm12 12 1.4-1.4 2.4 2.4-1.4 1.4zm-12 1 2.4-2.4 1.4 1.4-2.4 2.4zm12-12 2.4-2.4 1.4 1.4-2.4 2.4z',
+};
+const SVG = 'http://www.w3.org/2000/svg';
 const pinBox = document.getElementById('pins');
+const pinSvg = document.createElementNS(SVG, 'svg');
 let pinEls = [], pinKey = '', pinMinute = '';
 const pinFmt = new Map();
 function pinTime(tz, date) {
@@ -1896,21 +1910,30 @@ function buildPins() {
   const key = JSON.stringify(list);
   if (key === pinKey) return;
   pinKey = key; pinMinute = '';
-  pinBox.textContent = '';
+  pinBox.textContent = ''; pinSvg.textContent = '';
+  pinBox.append(pinSvg);
   pinEls = list.map(p => {
     const el = document.createElement('div'); el.className = 'pin';
-    const label = document.createElement('span'), time = document.createElement('b');
-    label.append(String(p.name || ''), time);
-    el.append(document.createElement('i'), label);
-    pinBox.append(el);
-    return { p, el, label, time, pos: latLonToVec(p.lat, p.lon), w: 0 };
+    if (PIN_ICONS[p.icon]) {
+      const icon = document.createElementNS(SVG, 'svg'), path = document.createElementNS(SVG, 'path');
+      icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('class', p.icon);
+      path.setAttribute('d', PIN_ICONS[p.icon]); icon.append(path); el.append(icon);
+    }
+    const time = document.createElement('b');
+    el.append(String(p.name || ''), time);
+    const line = document.createElementNS(SVG, 'line'), foot = document.createElementNS(SVG, 'circle');
+    foot.setAttribute('r', 1.9);
+    pinSvg.append(line, foot); pinBox.append(el);
+    return { p, el, time, line, foot, pos: latLonToVec(p.lat, p.lon), w: 0 };
   });
 }
-const _pin = new THREE.Vector3();
+const _pin = new THREE.Vector3(), _pinTop = new THREE.Vector3(), _pinRay = new THREE.Vector3();
+
+const pinXY = (v) => { _pinRay.copy(v).project(camera); return [(_pinRay.x + 1) / 2 * innerWidth, (1 - _pinRay.y) / 2 * innerHeight, _pinRay.z]; };
 function placePins(date) {
   buildPins();
   const camDist = camera.position.length();
-  // Die Erde muss groß genug im Bild sein (nicht in „Erde & Mond“), sonst wären es nur übereinanderliegende Schilder.
+  // Die Erde muss groß genug im Bild sein (nicht in „Erde & Mond“ auf kleinen Bildschirmen), sonst lägen die Schilder nur übereinander.
   const earthPx = innerHeight / 2 / (camDist * Math.tan(camera.fov * DEG / 2));
   const on = cfg.showPins && shownBody === 'earth' && pinEls.length > 0 && earthPx > 90;
   pinBox.style.display = on ? 'block' : 'none';
@@ -1920,34 +1943,45 @@ function placePins(date) {
     pinMinute = minute;
     for (const q of pinEls) { q.time.textContent = pinTime(q.p.tz, date); q.w = 0; }
   }
+  // Höhe des Strichs: rund ein Achtel des Erdradius, aus der Nähe kürzer, damit er nicht quer durchs Bild läuft
+  const H = Math.max(0.02, Math.min(0.13, 80 / earthPx));
   const taken = [], shown = [];
+  const hide = (q) => { q.el.style.display = 'none'; q.line.style.display = q.foot.style.display = 'none'; };
   for (const q of pinEls) {
-    // sichtbar nur auf der zugewandten Seite, mit etwas Abstand zum Rand (dort läge das Schild im All)
     _pin.subVectors(camera.position, q.pos);
     const facing = _pin.dot(q.pos) / _pin.length();
-    _pin.copy(q.pos).project(camera);
-    const x = (_pin.x + 1) / 2 * innerWidth, y = (1 - _pin.y) / 2 * innerHeight;
-    if (facing < 0.12 || _pin.z > 1 || x < 0 || x > innerWidth || y < 0 || y > innerHeight) { q.el.style.display = 'none'; continue; }
+    const [fx, fy, fz] = pinXY(q.pos);
+    if (facing < 0.06 || fz > 1) { hide(q); continue; }
+    let [tx, ty] = pinXY(_pinTop.copy(q.pos).multiplyScalar(1 + H));
+    // aus der Nähe und bei flachem Blick würde der Strich sehr lang: im Bild höchstens 64 Punkte
+    const len = Math.hypot(tx - fx, ty - fy);
+    if (len > 64) [tx, ty] = pinXY(_pinTop.copy(q.pos).multiplyScalar(1 + H * 64 / len));
+    if (tx < 0 || tx > innerWidth || ty < 0 || ty > innerHeight) { hide(q); continue; }
+    const fade = Math.min(1, (facing - 0.06) / 0.1);
+    q.line.style.display = q.foot.style.display = 'block';
+    q.line.setAttribute('x1', fx.toFixed(1)); q.line.setAttribute('y1', fy.toFixed(1));
+    q.line.setAttribute('x2', tx.toFixed(1)); q.line.setAttribute('y2', ty.toFixed(1));
+    q.line.setAttribute('stroke-opacity', (0.8 * fade).toFixed(2));
+    q.foot.setAttribute('cx', fx.toFixed(1)); q.foot.setAttribute('cy', fy.toFixed(1));
+    q.foot.setAttribute('fill-opacity', fade.toFixed(2));
     q.el.style.display = 'block';
-    q.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-    q.el.style.opacity = Math.min(1, (facing - 0.12) / 0.1).toFixed(2);
-    if (!q.w) { q.label.style.display = 'block'; q.w = q.label.offsetWidth; }
-    taken.push([x - 6, y - 6, x + 6, y + 6]);
-    shown.push([q, x, y]);
+    q.el.style.opacity = fade.toFixed(2);
+    if (!q.w) q.w = q.el.offsetWidth;
+    taken.push([tx - 4, ty - 4, tx + 4, ty + 4]);
+    shown.push([q, tx, ty, tx - fx]);
   }
-  // Schild neben dem Punkt, auf der Seite zur Erdmitte hin (am Rand hinge es sonst im All); ist dort schon etwas,
-  // auf der anderen Seite, darüber oder darunter. Passt keines, bleibt nur der Punkt.
-  const midX = (_pin.set(0, 0, 0).project(camera).x + 1) / 2 * innerWidth, limb = earthPx * 0.6;
-  for (const [q, x, y] of shown) {
+  // Das Schild steht neben dem oberen Ende, auf der Seite, zu der sich der Strich neigt. Ist dort schon eines,
+  // auf der anderen Seite, darüber oder darunter. Passt keines, bleibt der Strich allein stehen.
+  for (const [q, x, y, lean] of shown) {
     let spot = null;
-    const right = [10, -7], left = [-10 - q.w, -7];
-    for (const [dx, dy] of [...(x - midX > limb ? [left, right] : [right, left]), [-q.w / 2, -23], [-q.w / 2, 9]]) {
+    const right = [8, -7], left = [-8 - q.w, -7];
+    for (const [dx, dy] of [...(lean < -3 ? [left, right] : [right, left]), [-q.w / 2, -21], [-q.w / 2, 7]]) {
       const r = [x + dx - 3, y + dy - 2, x + dx + q.w + 3, y + dy + 16];
       if (r[0] < 0 || r[2] > innerWidth || taken.some(t => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1])) continue;
       spot = [dx, dy]; taken.push(r); break;
     }
-    q.label.style.display = spot ? 'block' : 'none';
-    if (spot) { q.label.style.left = spot[0] + 'px'; q.label.style.top = spot[1] + 'px'; }
+    q.el.style.display = spot ? 'block' : 'none';
+    if (spot) q.el.style.transform = `translate(${(x + spot[0]).toFixed(1)}px, ${(y + spot[1]).toFixed(1)}px)`;
   }
 }
 

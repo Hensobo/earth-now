@@ -467,6 +467,15 @@ struct Pin: Codable, Identifiable, Equatable {
     var lon: Double
     /// IANA time zone such as "Asia/Tokyo". Unknown: the globe shows the name without a time.
     var tz: String?
+    /// A small sign in front of the name, one of `Pin.icons`; nil = none
+    var icon: String?
+
+    /// The signs to choose from: the renderer's name, the matching SF Symbol for the settings, and the title
+    static let icons: [(id: String, symbol: String, title: String)] = [
+        ("heart", "heart.fill", L("Heart")), ("home", "house.fill", L("Home")), ("star", "star.fill", L("Star")),
+        ("person", "person.fill", L("Person")), ("people", "person.2.fill", L("Family")), ("work", "briefcase.fill", L("Work")),
+        ("plane", "airplane", L("Travel")), ("sun", "sun.max.fill", L("Holiday")),
+    ]
 
     /// More than this and the globe turns into a list of labels
     static let limit = 8
@@ -1065,12 +1074,24 @@ struct SettingsView: View {
             Toggle(isOn: $store.config.showPins) { row(L("Show pinned places on the globe"), "pin.fill", .red) }
             ForEach(store.config.pins) { p in
                 HStack(spacing: 10) {
+                    Menu {
+                        Button(L("No Icon")) { setIcon(nil, of: p) }
+                        Divider()
+                        ForEach(Pin.icons, id: \.id) { i in
+                            Button { setIcon(i.id, of: p) } label: { Label(i.title, systemImage: i.symbol) }
+                        }
+                    } label: {
+                        Image(systemName: Pin.icons.first { $0.id == p.icon }?.symbol ?? "circle.dotted")
+                            .foregroundStyle(p.icon == "heart" ? Color.pink : Color.primary)
+                    }
+                    .menuStyle(.borderlessButton).fixedSize().help(L("Icon"))
                     TextField(L("Name"), text: Binding(
                         get: { p.name },
                         set: { name in
                             if let i = store.config.pins.firstIndex(where: { $0.id == p.id }) { store.config.pins[i].name = name }
                         }))
-                        .textFieldStyle(.plain).labelsHidden()
+                        .textFieldStyle(.roundedBorder).labelsHidden()
+                        .help(L("Any name you like, such as the person who lives there"))
                     if let tz = p.tz.flatMap({ TimeZone(identifier: $0) }) {
                         TimelineView(.everyMinute) { ctx in
                             Text(localTime(ctx.date, tz)).monospacedDigit().foregroundStyle(.secondary)
@@ -1083,16 +1104,20 @@ struct SettingsView: View {
                 }
             }
             HStack {
-                Text(L("Search for a place above and click the pin, or pin the current place."))
+                Text(L("Search for a place above and click the pin, or pin the current place. Give each one a name and an icon of your choice."))
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button(String(format: L("Pin “%@”"), store.config.place)) { pinCurrentPlace() }
                     .disabled(!store.canPin || store.isPinned(lat: store.config.lat, lon: store.config.lon))
             }
         } header: { Text(L("Pinned Places")) } footer: {
-            Text(String(format: L("Each pinned place gets a dot on the globe with its name and local time. Up to %d places."), Pin.limit))
+            Text(String(format: L("Each pinned place gets a fine marker on the globe with its name and local time. Up to %d places."), Pin.limit))
                 .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private func setIcon(_ icon: String?, of p: Pin) {
+        if let i = store.config.pins.firstIndex(where: { $0.id == p.id }) { store.config.pins[i].icon = icon }
     }
 
     private func localTime(_ date: Date, _ tz: TimeZone) -> String {
