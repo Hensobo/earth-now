@@ -11,6 +11,7 @@
 //  - It runs sandboxed: it cannot read the app's settings. For now the view comes from a file next to the
 //    bundle if the sandbox lets it be read, otherwise from the built-in defaults.
 import AppKit
+import os
 import ScreenSaver
 import WebKit
 
@@ -42,7 +43,9 @@ final class SaverSchemeHandler: NSObject, WKURLSchemeHandler {
 }
 
 /// One line in the system log (Console, or `log show --predicate 'eventMessage CONTAINS "EarthNowSaver"'`), to see what the host does.
-func saverLog(_ text: String) { NSLog("EarthNowSaver: %@", text) }
+/// (Not NSLog: the system log blanks its text out as private.)
+let saverLogger = Logger(subsystem: "io.github.hensobo.earthnow.saver", category: "saver")
+func saverLog(_ text: String) { saverLogger.log("EarthNowSaver: \(text, privacy: .public)") }
 
 @objc(EarthNowSaverView)
 final class EarthNowSaverView: ScreenSaverView, WKNavigationDelegate {
