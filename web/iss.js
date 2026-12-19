@@ -36,9 +36,9 @@ export class ISS {
         fragmentShader: `uniform float time;
           void main() {
             float d = length(gl_PointCoord - 0.5) * 2.0;
-            float core = 1.0 - smoothstep(0.12, 0.32, d);
+            float core = 1.0 - smoothstep(0.2, 0.3, d);
             float ring = (1.0 - smoothstep(0.0, 0.06, abs(d - fract(time * 0.5) * 0.9 - 0.1))) * (1.0 - fract(time * 0.5));
-            gl_FragColor = vec4(vec3(1.0, 0.86, 0.55) * (core + ring * 0.7), 1.0);
+            gl_FragColor = vec4(vec3(1.0) * (core + ring * 0.55), 1.0);
           }`,
       }));
     this.marker.frustumCulled = false;
@@ -52,14 +52,15 @@ export class ISS {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
       const col = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) { const a = shade(i / (n - 1)); col.set([a, a * 0.85, a * 0.55], i * 3); }
+      // white, like the markers of the pinned places
+      for (let i = 0; i < n; i++) { const a = shade(i / (n - 1)); col.set([a, a, a], i * 3); }
       g.setAttribute('color', new THREE.BufferAttribute(col, 3));
       const line = new Kind(g, material);
       line.frustumCulled = false;
       return line;
     };
     const look = { vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
-    this.pathPast = part(this.pastMin + 1, (t) => 0.7 * Math.pow(t, 1.6), new THREE.LineBasicMaterial(look));          // t: 0 = oldest, 1 = now
+    this.pathPast = part(this.pastMin + 1, (t) => 0.6 * Math.pow(t, 1.6), new THREE.LineBasicMaterial(look));          // t: 0 = oldest, 1 = now
     this.aheadSteps = this.aheadMin * 2;
     this.pathAhead = part(this.aheadSteps, (t) => 0.42 * Math.pow(1 - t, 1.2), new THREE.ShaderMaterial({              // t: 0 = next, 1 = farthest ahead
       uniforms: { size: { value: 3.2 * Math.min(devicePixelRatio, 2) } },
