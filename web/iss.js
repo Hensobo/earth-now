@@ -45,23 +45,30 @@ export class ISS {
 
     // --- orbit path, in two parts that cannot be mistaken for each other ---
     // Behind the ISS: the way it has flown in the last 45 min, a solid line that fades out to nothing (a trail).
-    // Ahead: the way it will fly in the next 95 min, a dashed line that also fades out towards its end.
+    // Ahead: the way it will fly in the next 95 min, a row of fine round dots, one every 30 s, that also fades out.
     // Both ends fade to zero, so the line never starts or stops abruptly somewhere.
     this.pastMin = 45; this.aheadMin = 95;
-    const part = (n, shade, material) => {
+    const part = (n, shade, material, Kind = THREE.Line) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
       const col = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) { const a = shade(i / (n - 1)); col.set([a, a * 0.85, a * 0.55], i * 3); }
       g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      const line = new THREE.Line(g, material);
+      const line = new Kind(g, material);
       line.frustumCulled = false;
       return line;
     };
     const look = { vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
     this.pathPast = part(this.pastMin + 1, (t) => 0.7 * Math.pow(t, 1.6), new THREE.LineBasicMaterial(look));          // t: 0 = oldest, 1 = now
-    this.pathAhead = part(this.aheadMin + 1, (t) => 0.6 * Math.pow(1 - t, 1.2),                                          // t: 0 = now, 1 = farthest ahead
-      new THREE.LineDashedMaterial({ ...look, dashSize: 0.022, gapSize: 0.022 }));                                       // in Earth radii
+    this.aheadSteps = this.aheadMin * 2;
+    this.pathAhead = part(this.aheadSteps, (t) => 0.85 * Math.pow(1 - t, 1.2), new THREE.ShaderMaterial({              // t: 0 = next, 1 = farthest ahead
+      uniforms: { size: { value: 3.2 * Math.min(devicePixelRatio, 2) } },
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `uniform float size; attribute vec3 color; varying vec3 vColor;
+        void main() { vColor = color; gl_PointSize = size; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `varying vec3 vColor;
+        void main() { float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vColor * (1.0 - smoothstep(0.45, 1.0, d)), 1.0); }`,
+    }), THREE.Points);
     this.path = new THREE.Group();
     this.path.add(this.pathPast, this.pathAhead);
     this.pathUpdated = 0;
@@ -268,7 +275,7 @@ export class ISS {
     this.marker.geometry.attributes.position.needsUpdate = true;
     this.marker.material.uniforms.time.value = time;
 
-    // Orbit path every 20 s is plenty; the two ends at the ISS follow it every frame, so both lines meet the marker.
+    // Orbit path every 20 s is plenty; the trail's end at the ISS follows it every frame, so it meets the marker.
     const pastPts = this.pathPast.geometry.attributes.position, aheadPts = this.pathAhead.geometry.attributes.position;
     if (Math.abs(date.getTime() - this.pathUpdated) > 20000) {
       this.pathUpdated = date.getTime();
@@ -276,14 +283,13 @@ export class ISS {
       for (let i = 0; i < this.pastMin; i++) {
         if (this.at(new Date(date.getTime() + (i - this.pastMin) * 60000), p)) pastPts.array.set([p.x, p.y, p.z], i * 3);
       }
-      for (let i = 1; i <= this.aheadMin; i++) {
-        if (this.at(new Date(date.getTime() + i * 60000), p)) aheadPts.array.set([p.x, p.y, p.z], i * 3);
+      for (let i = 0; i < this.aheadSteps; i++) {
+        if (this.at(new Date(date.getTime() + (i + 1) * 30000), p)) aheadPts.array.set([p.x, p.y, p.z], i * 3);
       }
+      aheadPts.needsUpdate = true;
     }
     pastPts.array.set([this.pos.x, this.pos.y, this.pos.z], this.pastMin * 3);
-    aheadPts.array.set([this.pos.x, this.pos.y, this.pos.z], 0);
-    pastPts.needsUpdate = true; aheadPts.needsUpdate = true;
-    this.pathAhead.computeLineDistances();
+    pastPts.needsUpdate = true;
 
     // In Earth's shadow?  (cylinder approximation is fine at 400 km)
     const s = this.pos.dot(sunDir), d = Math.sqrt(Math.max(0, this.pos.lengthSq() - s * s));
