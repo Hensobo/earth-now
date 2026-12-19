@@ -16,6 +16,7 @@
      daneben Name und Ortszeit auf einer Kapsel aus demselben Glas. Bewusst ohne Farbe. */
   #pins > svg { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; overflow: visible; }
   #pins line { stroke: #fff; stroke-width: 1; stroke-linecap: round; }
+  #pins > svg > path { stroke: #fff; stroke-width: 1; fill: none; }
   .pin {
     position: fixed; left: 0; top: 0; pointer-events: none; display: none; align-items: center; gap: 4px; height: 22px;
     white-space: nowrap; font: 600 12px/22px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif;
@@ -1938,9 +1939,15 @@ function buildPins() {
     const tag = document.createElement('span'), time = document.createElement('b');
     tag.className = 'tag'; tag.append(String(p.name || p.place || ''), time);
     el.append(badge, tag);
-    const line = document.createElementNS(SVG, 'line');   // ohne Punkt am Fuß: der Stiel endet einfach am Ort
-    pinSvg.append(line); pinBox.append(el);
-    return { p, el, tag, time, line, pos: latLonToVec(p.lat, p.lon), w: 0 };
+    // Am Boden ein feiner offener Ring um den Ort: er liegt flach auf der Erde und lässt die Stelle selbst frei.
+    const line = document.createElementNS(SVG, 'line'), ring = document.createElementNS(SVG, 'path');
+    const pos = latLonToVec(p.lat, p.lon);
+    const east = new THREE.Vector3(0, 1, 0).cross(pos);
+    if (east.lengthSq() < 1e-6) east.set(1, 0, 0);
+    east.normalize();
+    const north = pos.clone().cross(east).normalize();
+    pinSvg.append(ring, line); pinBox.append(el);
+    return { p, el, tag, time, line, ring, east, north, pos, w: 0 };
   });
 }
 const _pin = new THREE.Vector3(), _pinTop = new THREE.Vector3(), _pinRay = new THREE.Vector3();
@@ -1963,7 +1970,8 @@ function placePins(date) {
   const H = Math.max(0.02, Math.min(0.13, 80 / earthPx));
   const taken = [], shown = [];
   const [midX, midY] = pinXY(_pin.set(0, 0, 0));
-  const hide = (q) => { q.el.style.display = 'none'; q.line.style.display = 'none'; };
+  const pxSize = Math.tan(camera.fov * DEG / 2) / (innerHeight / 2);   // Größe eines Bildpunkts in 1 Einheit Abstand
+  const hide = (q) => { q.el.style.display = 'none'; q.line.style.display = q.ring.style.display = 'none'; };
   for (const q of pinEls) {
     _pin.subVectors(camera.position, q.pos);
     const facing = _pin.dot(q.pos) / _pin.length();
@@ -1982,7 +1990,18 @@ function placePins(date) {
     }
     if (tx < 0 || tx > innerWidth || ty < 0 || ty > innerHeight) { hide(q); continue; }
     const fade = Math.min(1, (facing - 0.06) / 0.1);
-    q.line.style.display = 'block';
+    q.line.style.display = q.ring.style.display = 'block';
+    // Ring mit rund 4.5 Punkten Radius im Bild, auf der Erdoberfläche liegend (schräg gesehen wird er zur Ellipse)
+    let d = '';
+    const ringR = 4.5 * camera.position.distanceTo(q.pos) * pxSize;
+    for (let i = 0; i < 20; i++) {
+      const a = i / 20 * 2 * Math.PI;
+      _pin.copy(q.pos).addScaledVector(q.east, Math.cos(a) * ringR).addScaledVector(q.north, Math.sin(a) * ringR);
+      const [rx, ry] = pinXY(_pin);
+      d += (i ? 'L' : 'M') + rx.toFixed(1) + ' ' + ry.toFixed(1);
+    }
+    q.ring.setAttribute('d', d + 'Z');
+    q.ring.setAttribute('stroke-opacity', (0.85 * fade).toFixed(2));
     q.line.setAttribute('x1', fx.toFixed(1)); q.line.setAttribute('y1', fy.toFixed(1));
     q.line.setAttribute('x2', tx.toFixed(1)); q.line.setAttribute('y2', ty.toFixed(1));
     q.line.setAttribute('stroke-opacity', (0.75 * fade).toFixed(2));
