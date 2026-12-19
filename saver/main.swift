@@ -41,8 +41,11 @@ final class SaverSchemeHandler: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
 }
 
+/// One line in the system log (Console, or `log show --predicate 'eventMessage CONTAINS "EarthNowSaver"'`), to see what the host does.
+func saverLog(_ text: String) { NSLog("EarthNowSaver: %@", text) }
+
 @objc(EarthNowSaverView)
-final class EarthNowSaverView: ScreenSaverView {
+final class EarthNowSaverView: ScreenSaverView, WKNavigationDelegate {
     private var web: WKWebView?
     private var quit: DispatchWorkItem?
     private let bundle = Bundle(for: EarthNowSaverView.self)
@@ -50,6 +53,7 @@ final class EarthNowSaverView: ScreenSaverView {
     override init?(frame: NSRect, isPreview: Bool) {
         super.init(frame: frame, isPreview: isPreview)
         animationTimeInterval = 1   // the page animates itself; this timer does nothing
+        saverLog("init \(Int(frame.width))x\(Int(frame.height)) preview=\(isPreview)")
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(willStop),
                                                             name: Notification.Name("com.apple.screensaver.willstop"), object: nil)
     }
@@ -68,12 +72,14 @@ final class EarthNowSaverView: ScreenSaverView {
 
     override func startAnimation() {
         super.startAnimation()
+        saverLog("startAnimation preview=\(isPreview) hasPage=\(web != nil)")
         quit?.cancel()
         if web == nil { load() }
     }
 
     override func stopAnimation() {
         super.stopAnimation()
+        saverLog("stopAnimation")
         tearDown()
     }
 
@@ -82,7 +88,8 @@ final class EarthNowSaverView: ScreenSaverView {
     private var configJSON: String {
         let file = bundle.bundleURL.deletingLastPathComponent().appendingPathComponent("Earth Now.json")
         if let data = try? Data(contentsOf: file), (try? JSONSerialization.jsonObject(with: data)) != nil,
-           let s = String(data: data, encoding: .utf8) { return s }
+           let s = String(data: data, encoding: .utf8) { saverLog("settings file read"); return s }
+        saverLog("no settings file readable, using defaults")
         return "{}"
     }
 
@@ -102,6 +109,8 @@ final class EarthNowSaverView: ScreenSaverView {
         w.setValue(false, forKey: "drawsBackground")
         // WebKit pauses pages in windows it believes are covered, and this host's window always counts as covered.
         let sel = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")
+        saverLog("occlusion switch available=\(w.responds(to: sel))")
+        w.navigationDelegate = self
         if w.responds(to: sel) {
             typealias Setter = @convention(c) (AnyObject, Selector, Bool) -> Void
             unsafeBitCast(w.method(for: sel), to: Setter.self)(w, sel, false)
@@ -110,6 +119,23 @@ final class EarthNowSaverView: ScreenSaverView {
         w.load(URLRequest(url: URL(string: "earth://app/index.html")!))
         web = w
     }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        saverLog("page loaded")
+        // After 10 s: is the page still drawing? (The known fault is a picture that stops after a few seconds.)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak webView] in
+            let js = "let n = 0; const t0 = performance.now();"
+                + "await new Promise(r => { const f = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else r(); }; requestAnimationFrame(f); setTimeout(r, 2500); });"
+                + "return n + ' frames in 2 s, online=' + navigator.onLine;"
+            webView?.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { res in
+                if case .success(let v) = res { saverLog("after 10 s: \(v)") } else { saverLog("after 10 s: no answer from the page") }
+            }
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { saverLog("page failed: \(error.localizedDescription)") }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { saverLog("page failed early: \(error.localizedDescription)") }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { saverLog("web process ended") }
 
     private func tearDown() {
         web?.stopLoading()
@@ -121,6 +147,7 @@ final class EarthNowSaverView: ScreenSaverView {
     /// shortly afterwards (not at once: leaving immediately can take the system's screen saver engine down with it).
     /// A new start within that time cancels it. The preview in System Settings is left alone.
     @objc private func willStop() {
+        saverLog("willstop preview=\(isPreview)")
         tearDown()
         guard !isPreview else { return }
         let work = DispatchWorkItem { exit(0) }
