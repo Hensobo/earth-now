@@ -16,7 +16,6 @@
      daneben Name und Ortszeit auf einer Kapsel aus demselben Glas. Bewusst ohne Farbe. */
   #pins > svg { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; overflow: visible; }
   #pins line { stroke: #fff; stroke-width: 1; stroke-linecap: round; }
-  #pins circle { fill: #fff; }
   .pin {
     position: fixed; left: 0; top: 0; pointer-events: none; display: none; align-items: center; gap: 4px; height: 22px;
     white-space: nowrap; font: 600 12px/22px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif;
@@ -1939,10 +1938,9 @@ function buildPins() {
     const tag = document.createElement('span'), time = document.createElement('b');
     tag.className = 'tag'; tag.append(String(p.name || p.place || ''), time);
     el.append(badge, tag);
-    const line = document.createElementNS(SVG, 'line'), foot = document.createElementNS(SVG, 'circle');
-    foot.setAttribute('r', 1.8);
-    pinSvg.append(line, foot); pinBox.append(el);
-    return { p, el, tag, time, line, foot, pos: latLonToVec(p.lat, p.lon), w: 0 };
+    const line = document.createElementNS(SVG, 'line');   // ohne Punkt am Fuß: der Stiel endet einfach am Ort
+    pinSvg.append(line); pinBox.append(el);
+    return { p, el, tag, time, line, pos: latLonToVec(p.lat, p.lon), w: 0 };
   });
 }
 const _pin = new THREE.Vector3(), _pinTop = new THREE.Vector3(), _pinRay = new THREE.Vector3();
@@ -1965,7 +1963,7 @@ function placePins(date) {
   const H = Math.max(0.02, Math.min(0.13, 80 / earthPx));
   const taken = [], shown = [];
   const [midX, midY] = pinXY(_pin.set(0, 0, 0));
-  const hide = (q) => { q.el.style.display = 'none'; q.line.style.display = q.foot.style.display = 'none'; };
+  const hide = (q) => { q.el.style.display = 'none'; q.line.style.display = 'none'; };
   for (const q of pinEls) {
     _pin.subVectors(camera.position, q.pos);
     const facing = _pin.dot(q.pos) / _pin.length();
@@ -1984,12 +1982,10 @@ function placePins(date) {
     }
     if (tx < 0 || tx > innerWidth || ty < 0 || ty > innerHeight) { hide(q); continue; }
     const fade = Math.min(1, (facing - 0.06) / 0.1);
-    q.line.style.display = q.foot.style.display = 'block';
+    q.line.style.display = 'block';
     q.line.setAttribute('x1', fx.toFixed(1)); q.line.setAttribute('y1', fy.toFixed(1));
     q.line.setAttribute('x2', tx.toFixed(1)); q.line.setAttribute('y2', ty.toFixed(1));
     q.line.setAttribute('stroke-opacity', (0.75 * fade).toFixed(2));
-    q.foot.setAttribute('cx', fx.toFixed(1)); q.foot.setAttribute('cy', fy.toFixed(1));
-    q.foot.setAttribute('fill-opacity', fade.toFixed(2));
     q.el.style.display = 'flex';
     q.el.style.opacity = fade.toFixed(2);
     if (!q.w) { q.tag.style.display = 'block'; q.w = q.el.offsetWidth; }
