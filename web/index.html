@@ -1991,9 +1991,9 @@ function placePins(date) {
     if (tx < 0 || tx > innerWidth || ty < 0 || ty > innerHeight) { hide(q); continue; }
     const fade = Math.min(1, (facing - 0.06) / 0.1);
     q.line.style.display = q.ring.style.display = 'block';
-    // Ring mit rund 4.5 Punkten Radius im Bild, auf der Erdoberfläche liegend (schräg gesehen wird er zur Ellipse)
+    // Ring mit rund 2.8 Punkten Radius im Bild, auf der Erdoberfläche liegend (schräg gesehen wird er zur Ellipse)
     let d = '';
-    const ringR = 4.5 * camera.position.distanceTo(q.pos) * pxSize;
+    const ringR = 2.8 * camera.position.distanceTo(q.pos) * pxSize;
     for (let i = 0; i < 20; i++) {
       const a = i / 20 * 2 * Math.PI;
       _pin.copy(q.pos).addScaledVector(q.east, Math.cos(a) * ringR).addScaledVector(q.north, Math.sin(a) * ringR);
