@@ -6,3 +6,6 @@ dist/
 .DS_Store
 build/
 design/launch/out/
+# Bildschirmschoner (Prototyp, ./build-saver.sh)
+Earth Now.saver/
+build-saver/
