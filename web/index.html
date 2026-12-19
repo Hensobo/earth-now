@@ -1964,6 +1964,7 @@ function placePins(date) {
   // Höhe des Strichs: rund ein Achtel des Erdradius, aus der Nähe kürzer, damit er nicht quer durchs Bild läuft
   const H = Math.max(0.02, Math.min(0.13, 80 / earthPx));
   const taken = [], shown = [];
+  const [midX, midY] = pinXY(_pin.set(0, 0, 0));
   const hide = (q) => { q.el.style.display = 'none'; q.line.style.display = q.foot.style.display = 'none'; };
   for (const q of pinEls) {
     _pin.subVectors(camera.position, q.pos);
@@ -1974,6 +1975,13 @@ function placePins(date) {
     // aus der Nähe und bei flachem Blick würde der Strich sehr lang: im Bild höchstens 64 Punkte
     const len = Math.hypot(tx - fx, ty - fy);
     if (len > 64) [tx, ty] = pinXY(_pinTop.copy(q.pos).multiplyScalar(1 + H * 64 / len));
+    // Senkrecht von oben gesehen schrumpft ein Strich, der genau nach oben zeigt, auf einen Punkt. Damit der Marker
+    // trotzdem als Stiel mit Kopf zu lesen ist, bleibt er im Bild mindestens 26 Punkte lang und zeigt von der Erdmitte weg.
+    if (len < 26) {
+      let dx = fx - midX, dy = fy - midY, d = Math.hypot(dx, dy);
+      if (d < 2) { dx = 0; dy = -1; d = 1; }
+      tx = fx + dx / d * 26; ty = fy + dy / d * 26;
+    }
     if (tx < 0 || tx > innerWidth || ty < 0 || ty > innerHeight) { hide(q); continue; }
     const fade = Math.min(1, (facing - 0.06) / 0.1);
     q.line.style.display = q.foot.style.display = 'block';

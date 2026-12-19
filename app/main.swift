@@ -1162,26 +1162,8 @@ struct SettingsView: View {
         }
     }
 
-    /// The icon of a marker: a pull-down button that shows the current sign, with every sign pictured in its menu.
-    /// (Without an icon the globe shows a plain dot, so the button shows one too.)
     private func iconMenu(_ current: String?, set: @escaping (String?) -> Void) -> some View {
-        // The sign sits in a column of its own, so signs of different widths line up and the arrow never shifts.
-        HStack(spacing: 2) {
-            Image(systemName: Pin.icons.first { $0.id == current }?.symbol ?? "smallcircle.filled.circle")
-                .frame(width: 24, height: 20)
-            Menu {
-                Button { set(nil) } label: { Label(L("No Icon"), systemImage: "smallcircle.filled.circle") }
-                Divider()
-                ForEach(Pin.icons, id: \.id) { i in
-                    Button { set(i.id) } label: { Label(i.title, systemImage: i.symbol) }
-                }
-            } label: {
-                Image(systemName: "chevron.down.circle.fill").foregroundStyle(.secondary)
-            }
-            .labelStyle(.titleAndIcon)   // macOS menus leave the pictures out otherwise
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        }
-        .help(L("Icon"))
+        PinIconPicker(current: current, set: set)
     }
 
     private func stopAdding() {
@@ -1348,6 +1330,56 @@ struct SettingsView: View {
 
     private func coord(_ v: Double, _ pos: String, _ neg: String) -> String {
         String(format: "%.2f° %@", abs(v), v >= 0 ? pos : neg)
+    }
+}
+
+/// The icon of a marker: a button showing the current sign; a click opens a small grid with every sign to pick from.
+/// (A system menu would be simpler, but macOS leaves the pictures out of its entries.)
+final class PopoverState: ObservableObject { @Published var open = false }
+
+struct PinIconPicker: View {
+    let current: String?
+    let set: (String?) -> Void
+    // (a state object, like everywhere in this file: this toolchain cannot expand @State)
+    @StateObject private var popover = PopoverState()
+
+    /// Without an icon the globe shows a plain dot, so the picker shows one too.
+    private static let none = "smallcircle.filled.circle"
+    private var options: [(id: String?, symbol: String, title: String)] {
+        [(nil, Self.none, L("No Icon"))] + Pin.icons.map { (Optional($0.id), $0.symbol, $0.title) }
+    }
+
+    var body: some View {
+        Button { popover.open = true } label: {
+            HStack(spacing: 3) {
+                // a column of its own, so signs of different widths line up
+                Image(systemName: Pin.icons.first { $0.id == current }?.symbol ?? Self.none).frame(width: 22, height: 20)
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 7).padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(0.08)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(L("Icon"))
+        .popover(isPresented: $popover.open, arrowEdge: .bottom) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(40), spacing: 8), count: 3), spacing: 8) {
+                ForEach(options, id: \.symbol) { o in
+                    let active = o.id == current
+                    Button { set(o.id); popover.open = false } label: {
+                        Image(systemName: o.symbol).font(.system(size: 16))
+                            .foregroundStyle(active ? Color.white : Color.primary)
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(active ? Color.accentColor : Color.primary.opacity(0.08)))
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(o.title)
+                    .accessibilityLabel(o.title)
+                }
+            }
+            .padding(14)
+        }
     }
 }
 
