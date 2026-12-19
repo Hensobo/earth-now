@@ -1910,11 +1910,14 @@ const pinBox = document.getElementById('pins');
 const pinSvg = document.createElementNS(SVG, 'svg');
 let pinEls = [], pinKey = '', pinMinute = '';
 const pinFmt = new Map();
+// Ortszeit, wie sie auch in den Einstellungen steht (app/main.swift, Pin.clock): „9:44 AM“, auf Deutsch „9:44 Uhr“.
 function pinTime(tz, date) {
   if (!tz) return '';
+  const lang = navigator.language.toLowerCase(), zh = lang.startsWith('zh'), de = !zh && lang.startsWith('de');
   try {
-    if (!pinFmt.has(tz)) pinFmt.set(tz, new Intl.DateTimeFormat(navigator.language, { hour: 'numeric', minute: '2-digit', timeZone: tz }));
-    return pinFmt.get(tz).format(date);
+    if (!pinFmt.has(tz)) pinFmt.set(tz, new Intl.DateTimeFormat(zh ? 'zh-CN' : de ? 'de-DE' : 'en-US',
+      { hour: zh ? '2-digit' : 'numeric', minute: '2-digit', hourCycle: zh || de ? 'h23' : 'h12', timeZone: tz }));
+    return pinFmt.get(tz).format(date) + (de ? ' Uhr' : '');
   } catch { return ''; }  // unbekannte Zeitzone: lieber keine Uhrzeit als eine falsche
 }
 function buildPins() {

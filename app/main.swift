@@ -479,6 +479,18 @@ struct Pin: Codable, Identifiable, Equatable {
         ("plane", "airplane", L("Travel")), ("sun", "sun.max.fill", L("Holiday")),
     ]
 
+    /// The local time as the settings and the globe write it: "9:44 AM", in German "9:44 Uhr".
+    /// (web/index.html, pinTime, writes it the same way.)
+    static func clock(_ date: Date, _ tz: TimeZone) -> String {
+        let lang = Bundle.main.preferredLocalizations.first ?? "en"
+        let f = DateFormatter()
+        f.timeZone = tz
+        if lang.hasPrefix("de") { f.locale = Locale(identifier: "de_DE"); f.dateFormat = "H:mm"; return f.string(from: date) + " Uhr" }
+        if lang.hasPrefix("zh") { f.locale = Locale(identifier: "zh_CN"); f.dateFormat = "HH:mm"; return f.string(from: date) }
+        f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "h:mm a"
+        return f.string(from: date)
+    }
+
     /// More than this and the globe turns into a list of labels
     static let limit = 8
 }
@@ -790,13 +802,19 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         }
     }
 
-    /// The time zone at a coordinate (asks Apple Maps), nil when it can't be found out.
-    static func timeZone(lat: Double, lon: Double, done: @escaping (String?) -> Void) {
+    /// The name of the place and the time zone at a coordinate (asks Apple Maps); nil for what can't be found out.
+    static func lookUp(lat: Double, lon: Double, done: @escaping (_ name: String?, _ tz: String?) -> Void) {
         let loc = CLLocation(latitude: lat, longitude: lon)
         if #available(macOS 26.0, *), let req = MKReverseGeocodingRequest(location: loc) {
-            req.getMapItems { items, _ in DispatchQueue.main.async { done(items?.first?.timeZone?.identifier) } }
+            req.getMapItems { items, _ in
+                let item = items?.first
+                DispatchQueue.main.async { done(item?.addressRepresentations?.cityName ?? item?.name, item?.timeZone?.identifier) }
+            }
         } else {
-            CLGeocoder().reverseGeocodeLocation(loc) { marks, _ in DispatchQueue.main.async { done(marks?.first?.timeZone?.identifier) } }
+            CLGeocoder().reverseGeocodeLocation(loc) { marks, _ in
+                let m = marks?.first
+                DispatchQueue.main.async { done(m?.locality ?? m?.name, m?.timeZone?.identifier) }
+            }
         }
     }
 }
@@ -1103,8 +1121,13 @@ struct SettingsView: View {
                             if let i = store.config.pins.firstIndex(where: { $0.id == p.id }) { store.config.pins[i].name = name }
                         }), prompt: Text(p.place ?? L("Name")))
                         .textFieldStyle(.roundedBorder).labelsHidden()
+                    // Fixed columns, so every row looks the same: name, place, local time
+                    Text(p.place ?? "").foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                        .frame(width: 120, alignment: .leading).help(p.place ?? "")
                     TimelineView(.everyMinute) { ctx in
-                        Text(pinDetail(p, ctx.date)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+                        Text(p.tz.flatMap { TimeZone(identifier: $0) }.map { Pin.clock(ctx.date, $0) } ?? "")
+                            .monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+                            .frame(width: 78, alignment: .trailing)
                     }
                     Button { store.config.pins.removeAll { $0.id == p.id } } label: { Image(systemName: "minus.circle.fill") }
                         .buttonStyle(.borderless).foregroundStyle(.secondary).help(L("Remove"))
@@ -1133,7 +1156,7 @@ struct SettingsView: View {
                 Button { ui.addingPin = true; addFocus = .name } label: { Label(L("Add Marker…"), systemImage: "plus.circle.fill") }
                     .buttonStyle(.borderless).disabled(!store.canPin)
             }
-        } header: { Text(L("Markers")) } footer: {
+        } header: { Text(L("Markers")).onAppear { fillMissingPlaces() } } footer: {
             Text(String(format: L("Each marker shows a name of your choice and the local time on the globe. Markers don't change the view. Up to %d markers."), Pin.limit))
                 .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -1142,17 +1165,23 @@ struct SettingsView: View {
     /// The icon of a marker: a pull-down button that shows the current sign, with every sign pictured in its menu.
     /// (Without an icon the globe shows a plain dot, so the button shows one too.)
     private func iconMenu(_ current: String?, set: @escaping (String?) -> Void) -> some View {
-        Menu {
-            Button { set(nil) } label: { Label(L("No Icon"), systemImage: "smallcircle.filled.circle") }
-            Divider()
-            ForEach(Pin.icons, id: \.id) { i in
-                Button { set(i.id) } label: { Label(i.title, systemImage: i.symbol) }
-            }
-        } label: {
+        // The sign sits in a column of its own, so signs of different widths line up and the arrow never shifts.
+        HStack(spacing: 2) {
             Image(systemName: Pin.icons.first { $0.id == current }?.symbol ?? "smallcircle.filled.circle")
+                .frame(width: 24, height: 20)
+            Menu {
+                Button { set(nil) } label: { Label(L("No Icon"), systemImage: "smallcircle.filled.circle") }
+                Divider()
+                ForEach(Pin.icons, id: \.id) { i in
+                    Button { set(i.id) } label: { Label(i.title, systemImage: i.symbol) }
+                }
+            } label: {
+                Image(systemName: "chevron.down.circle.fill").foregroundStyle(.secondary)
+            }
+            .labelStyle(.titleAndIcon)   // macOS menus leave the pictures out otherwise
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
         }
-        .labelStyle(.titleAndIcon)   // macOS menus leave the pictures out otherwise
-        .fixedSize().help(L("Icon"))
+        .help(L("Icon"))
     }
 
     private func stopAdding() {
@@ -1162,22 +1191,8 @@ struct SettingsView: View {
         pinSearch.query = ""
     }
 
-    /// "Sydney · 14:05": the place (when the marker has a name of its own) and its local time
-    private func pinDetail(_ p: Pin, _ date: Date) -> String {
-        var parts: [String] = []
-        if let place = p.place, place != p.name { parts.append(place) }
-        if let tz = p.tz.flatMap({ TimeZone(identifier: $0) }) { parts.append(localTime(date, tz)) }
-        return parts.joined(separator: "  ·  ")
-    }
-
     private func setIcon(_ icon: String?, of p: Pin) {
         if let i = store.config.pins.firstIndex(where: { $0.id == p.id }) { store.config.pins[i].icon = icon }
-    }
-
-    private func localTime(_ date: Date, _ tz: TimeZone) -> String {
-        var f = Date.FormatStyle(date: .omitted, time: .shortened)
-        f.timeZone = tz
-        return date.formatted(f)
     }
 
     private func pinCurrentPlace() {
@@ -1187,9 +1202,20 @@ struct SettingsView: View {
             place.tz = known
             return store.pin(place)
         }
-        PlaceSearch.timeZone(lat: c.lat, lon: c.lon) { tz in
+        PlaceSearch.lookUp(lat: c.lat, lon: c.lon) { _, tz in
             place.tz = tz
             store.pin(place)
+        }
+    }
+
+    /// Markers from the first test builds carry no place; ask once, so every row can show where it is.
+    private func fillMissingPlaces() {
+        for p in store.config.pins where p.place == nil {
+            PlaceSearch.lookUp(lat: p.lat, lon: p.lon) { name, tz in
+                guard let i = store.config.pins.firstIndex(where: { $0.id == p.id }), store.config.pins[i].place == nil else { return }
+                store.config.pins[i].place = name ?? p.name
+                if store.config.pins[i].tz == nil { store.config.pins[i].tz = tz }
+            }
         }
     }
 
