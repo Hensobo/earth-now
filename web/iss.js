@@ -61,7 +61,7 @@ export class ISS {
     const look = { vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
     this.pathPast = part(this.pastMin + 1, (t) => 0.7 * Math.pow(t, 1.6), new THREE.LineBasicMaterial(look));          // t: 0 = oldest, 1 = now
     this.aheadSteps = this.aheadMin * 2;
-    this.pathAhead = part(this.aheadSteps, (t) => 0.85 * Math.pow(1 - t, 1.2), new THREE.ShaderMaterial({              // t: 0 = next, 1 = farthest ahead
+    this.pathAhead = part(this.aheadSteps, (t) => 0.42 * Math.pow(1 - t, 1.2), new THREE.ShaderMaterial({              // t: 0 = next, 1 = farthest ahead
       uniforms: { size: { value: 3.2 * Math.min(devicePixelRatio, 2) } },
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: `uniform float size; attribute vec3 color; varying vec3 vColor;
