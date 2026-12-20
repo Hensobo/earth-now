@@ -30,7 +30,7 @@ lipo -create build-saver/EarthNowSaver-* -output "$SAVER/Contents/MacOS/EarthNow
 
 cp -R web "$SAVER/Contents/Resources/web"
 rm -rf "$SAVER/Contents/Resources/web/tests"
-cp saver/thumbnail.png "saver/thumbnail@2x.png" "$SAVER/Contents/Resources/"   # picture in System Settings, from the real renderer
+cp saver/thumbnail.png "saver/thumbnail@2x.png" saver/thumbnail.tiff "$SAVER/Contents/Resources/"   # picture in System Settings, from the real renderer
 
 cat > "$SAVER/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
