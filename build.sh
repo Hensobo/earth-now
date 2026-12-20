@@ -35,6 +35,10 @@ fi
 cp -R app/Localization/*.lproj $APP/Contents/Resources/
 cp app/Resources/* $APP/Contents/Resources/   # picture for the About window
 
+# The screen saver, without its own copy of web/: it uses the app's. Installed from the app's settings.
+SAVER_WEB=0 ARCHS="$ARCHS" VERSION=$VERSION ./build-saver.sh
+mv "Earth Now.saver" $APP/Contents/Resources/
+
 # App icon (.icns) from the PNG exports in design/icon/png
 ICONSET=build/AppIcon.iconset
 P=design/icon/png/earth-now

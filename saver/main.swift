@@ -86,6 +86,40 @@ final class EarthNowSaverView: ScreenSaverView, WKNavigationDelegate {
         tearDown()
     }
 
+    /// The real home folder. The host's own "home" is its sandbox container.
+    private var realHome: URL? {
+        guard let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir else { return nil }
+        return URL(fileURLWithPath: String(cString: dir))
+    }
+    /// The app's preferences file, read as a file (the sandbox does not let this host ask for them the usual way).
+    private var appPreferences: NSDictionary? {
+        guard let home = realHome else { return nil }
+        return NSDictionary(contentsOf: home.appendingPathComponent("Library/Preferences/io.github.hensobo.earthnow.plist"))
+    }
+
+    /// The folder with the renderer. The screen saver inside the app carries none of its own (the Earth
+    /// textures would be in the download twice), it uses the app's: first where the app last ran from
+    /// (the app notes that in its preferences), then where macOS knows the app, then the usual places.
+    /// A screen saver built on its own (./build-saver.sh) has the folder inside.
+    private var webRoot: URL? {
+        func web(in app: URL?) -> URL? {
+            guard let dir = app?.appendingPathComponent("Contents/Resources/web"),
+                  FileManager.default.fileExists(atPath: dir.appendingPathComponent("index.html").path) else { return nil }
+            return dir
+        }
+        if let own = bundle.resourceURL?.appendingPathComponent("web"),
+           FileManager.default.fileExists(atPath: own.appendingPathComponent("index.html").path) { saverLog("renderer: own"); return own }
+        var apps: [URL?] = [(appPreferences?["appPath"] as? String).map { URL(fileURLWithPath: $0) },
+                            NSWorkspace.shared.urlForApplication(withBundleIdentifier: "io.github.hensobo.earthnow"),
+                            URL(fileURLWithPath: "/Applications/EarthNow.app")]
+        if let home = realHome { apps.append(home.appendingPathComponent("Applications/EarthNow.app")) }
+        for (i, app) in apps.enumerated() {
+            if let dir = web(in: app) { saverLog("renderer: from the app (\(i))"); return dir }
+        }
+        saverLog("renderer: not found, the app is missing")
+        return nil
+    }
+
     /// The settings the wallpaper uses, so the screen saver shows the same view. The screen saver host runs in a
     /// sandbox with its own home folder and cannot ask for another app's preferences, but it may read files.
     /// So this reads the app's preferences file from the real home folder. Fallback: a file named
@@ -96,12 +130,8 @@ final class EarthNowSaverView: ScreenSaverView, WKNavigationDelegate {
             guard let data, (try? JSONSerialization.jsonObject(with: data)) is [String: Any] else { return nil }
             return String(data: data, encoding: .utf8)
         }
-        if let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir {
-            let prefs = URL(fileURLWithPath: String(cString: dir))
-                .appendingPathComponent("Library/Preferences/io.github.hensobo.earthnow.plist")
-            if let dict = NSDictionary(contentsOf: prefs), let s = valid(dict["config"] as? Data) {
-                saverLog("settings read from the app's preferences"); return s
-            }
+        if let s = valid(appPreferences?["config"] as? Data) {
+            saverLog("settings read from the app's preferences"); return s
         }
         let file = bundle.bundleURL.deletingLastPathComponent().appendingPathComponent("Earth Now.json")
         if let s = valid(try? Data(contentsOf: file)) { saverLog("settings file read"); return s }
@@ -110,7 +140,7 @@ final class EarthNowSaverView: ScreenSaverView, WKNavigationDelegate {
     }
 
     private func load() {
-        guard let root = bundle.resourceURL?.appendingPathComponent("web") else { return }
+        guard let root = webRoot else { return }
         let conf = WKWebViewConfiguration()
         conf.setURLSchemeHandler(SaverSchemeHandler(root: root), forURLScheme: "earth")
         conf.websiteDataStore = .nonPersistent()

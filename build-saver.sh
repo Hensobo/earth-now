@@ -1,9 +1,11 @@
 #!/bin/zsh
 # Builds "Earth Now.saver" (the macOS screen saver, issue 4) from saver/main.swift and the web/ folder.
-# PROTOTYPE: not part of the app or the DMG yet.
+# build.sh calls this and puts the result into the app, which installs it from its settings.
 #
-#   ./build-saver.sh                  universal (Apple Silicon + Intel)
+#   ./build-saver.sh                  universal (Apple Silicon + Intel), with its own copy of web/
 #   ARCHS=arm64 ./build-saver.sh      one architecture only
+#   SAVER_WEB=0 ./build-saver.sh      without web/: the screen saver then uses the folder inside the app
+#                                     (that is what build.sh does, the textures would be in the app twice)
 #
 # Needs only the Xcode Command Line Tools, like build.sh.
 # To try it: double-click the .saver (macOS offers to install it), or copy it to ~/Library/Screen Savers/.
@@ -28,8 +30,10 @@ for arch in $ARCHS; do
 done
 lipo -create build-saver/EarthNowSaver-* -output "$SAVER/Contents/MacOS/EarthNowSaver"
 
-cp -R web "$SAVER/Contents/Resources/web"
-rm -rf "$SAVER/Contents/Resources/web/tests"
+if [[ ${SAVER_WEB:-1} != 0 ]]; then
+  cp -R web "$SAVER/Contents/Resources/web"
+  rm -rf "$SAVER/Contents/Resources/web/tests"
+fi
 cp saver/thumbnail.png "saver/thumbnail@2x.png" saver/thumbnail.tiff "$SAVER/Contents/Resources/"   # picture in System Settings, from the real renderer
 
 cat > "$SAVER/Contents/Info.plist" <<PLIST

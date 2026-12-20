@@ -515,6 +515,86 @@ struct Place: Codable, Identifiable, Equatable {
     ]
 }
 
+// MARK: - Screen saver
+
+/// The screen saver that comes inside the app ("Earth Now.saver" in Resources, built by build-saver.sh).
+/// Installing copies it to ~/Library/Screen Savers, where macOS looks for screen savers of the user.
+/// It has no renderer of its own: it uses the app's web folder and reads the app's settings, so it
+/// shows the view of the wallpaper. Without the app it shows nothing.
+final class ScreenSaverInstaller: ObservableObject {
+    static let shared = ScreenSaverInstaller()
+    @Published private(set) var installed = false
+    @Published var failed = false
+
+    private let fm = FileManager.default
+    private var bundled: URL? {
+        guard let u = Bundle.main.resourceURL?.appendingPathComponent("Earth Now.saver"), fm.fileExists(atPath: u.path) else { return nil }
+        return u
+    }
+    private var folder: URL { fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Screen Savers") }
+    private var target: URL { folder.appendingPathComponent("Earth Now.saver") }
+    /// Builds without the screen saver inside show no row for it.
+    var available: Bool { bundled != nil }
+
+    private init() { installed = fm.fileExists(atPath: target.path) }
+
+    private func copy() throws {
+        guard let bundled else { throw CocoaError(.fileNoSuchFile) }
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        if fm.fileExists(atPath: target.path) { try fm.removeItem(at: target) }   // our own bundle, replaced by the same from the app
+        try fm.copyItem(at: bundled, to: target)
+    }
+
+    func install() {
+        do { try copy(); failed = false; installed = true; openSystemSettings() }
+        catch { failed = true; installed = fm.fileExists(atPath: target.path) }
+    }
+
+    func remove() {
+        try? fm.trashItem(at: target, resultingItemURL: nil)
+        installed = fm.fileExists(atPath: target.path)
+    }
+
+    func openSystemSettings() {
+        if let u = URL(string: "x-apple.systempreferences:com.apple.ScreenSaver-Settings.extension") { NSWorkspace.shared.open(u) }
+    }
+
+    /// At launch: tell the screen saver where the app is, and bring an installed screen saver up to date
+    /// when the app has a newer one inside (after an update of the app).
+    func appDidLaunch() {
+        UserDefaults.standard.set(Bundle.main.bundlePath, forKey: "appPath")
+        guard installed, let bundled else { return }
+        let binary = "Contents/MacOS/EarthNowSaver"
+        let new = try? Data(contentsOf: bundled.appendingPathComponent(binary))
+        let old = try? Data(contentsOf: target.appendingPathComponent(binary))
+        if new != nil, new != old { try? copy() }
+    }
+}
+
+/// Settings row for the screen saver: install it, or installed with the way to System Settings and Remove
+struct ScreenSaverRow: View {
+    @ObservedObject private var saver = ScreenSaverInstaller.shared
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                SettingsBadge(symbol: "sparkles.tv", color: .purple)
+                Text(L("Screen Saver"))
+                Spacer()
+                if saver.installed {
+                    Button(L("Open System Settings…")) { saver.openSystemSettings() }
+                    Button(L("Remove")) { saver.remove() }
+                } else {
+                    Button(L("Install")) { saver.install() }
+                }
+            }
+            Text(saver.failed ? L("The screen saver could not be installed.")
+                 : saver.installed ? L("Installed. Choose Earth Now under Screen Saver in System Settings. It shows the same view as your wallpaper.")
+                 : L("Shows the same view as your wallpaper while the Mac is idle. After installing, choose Earth Now under Screen Saver in System Settings."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 // MARK: - Store
 
 final class Store: ObservableObject {
@@ -1245,6 +1325,7 @@ struct SettingsView: View {
             // Without planets (version 1.1) this switch only shows or hides Earth's auroras.
             Toggle(isOn: $store.config.fx) { row(showsPlanets ? L("Aurora & storm animations") : L("Show auroras (live from NOAA)"), "wand.and.stars", .green) }
             Toggle(isOn: $store.config.hud) { row(L("Show time & sun position"), "clock.fill", .orange) }
+            if ScreenSaverInstaller.shared.available { ScreenSaverRow() }
         } footer: {
             if showsPlanets && store.config.currentBody != .earth { onlySomeBodiesNote.padding(.bottom, 4) }
             // Credits (EUMETSAT requires this notice when its cloud data is shown)
@@ -1800,6 +1881,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        ScreenSaverInstaller.shared.appDidLaunch()
         // Debug/CI: EARTHNOW_MENU_SNAPSHOT=/path.png saves an image of the menu bar panel and quits
         // (nothing else starts: no desktop window, no menu bar icon). In the app the menu material lies behind it.
         // Debug: EARTHNOW_ABOUT_SNAPSHOT=/path.png saves an image of the About window and quits

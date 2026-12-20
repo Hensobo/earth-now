@@ -180,3 +180,11 @@
 "Where? Search for a city or address…" = "在哪里？搜索城市或地址…";
 "Add Marker…" = "添加标记…";
 "Each marker shows a name of your choice and the local time on the globe. Markers don't change the view. Up to %d markers." = "每个标记会在地球上显示你自定的名称和当地时间，不会改变视角。最多 %d 个标记。";
+
+/* Screen saver */
+"Screen Saver" = "屏幕保护程序";
+"Install" = "安装";
+"Open System Settings…" = "打开系统设置…";
+"The screen saver could not be installed." = "无法安装屏幕保护程序。";
+"Installed. Choose Earth Now under Screen Saver in System Settings. It shows the same view as your wallpaper." = "已安装。请在系统设置的“屏幕保护程序”中选择 Earth Now。它显示与你的墙纸相同的视角。";
+"Shows the same view as your wallpaper while the Mac is idle. After installing, choose Earth Now under Screen Saver in System Settings." = "Mac 闲置时显示与你的墙纸相同的视角。安装后，请在系统设置的“屏幕保护程序”中选择 Earth Now。";

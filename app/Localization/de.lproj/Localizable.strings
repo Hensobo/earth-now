@@ -178,3 +178,11 @@
 "Where? Search for a city or address…" = "Wo? Stadt oder Adresse suchen …";
 "Add Marker…" = "Marker hinzufügen …";
 "Each marker shows a name of your choice and the local time on the globe. Markers don't change the view. Up to %d markers." = "Jeder Marker zeigt einen Namen deiner Wahl und die Ortszeit auf der Erde. Die Ansicht ändern Marker nicht. Bis zu %d Marker.";
+
+/* Screen saver */
+"Screen Saver" = "Bildschirmschoner";
+"Install" = "Installieren";
+"Open System Settings…" = "Systemeinstellungen öffnen …";
+"The screen saver could not be installed." = "Der Bildschirmschoner konnte nicht installiert werden.";
+"Installed. Choose Earth Now under Screen Saver in System Settings. It shows the same view as your wallpaper." = "Installiert. Wähle Earth Now in den Systemeinstellungen unter „Bildschirmschoner“. Er zeigt dieselbe Ansicht wie dein Hintergrund.";
+"Shows the same view as your wallpaper while the Mac is idle. After installing, choose Earth Now under Screen Saver in System Settings." = "Zeigt dieselbe Ansicht wie dein Hintergrund, wenn der Mac ruht. Wähle nach dem Installieren Earth Now in den Systemeinstellungen unter „Bildschirmschoner“.";
