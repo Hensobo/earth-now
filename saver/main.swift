@@ -86,13 +86,26 @@ final class EarthNowSaverView: ScreenSaverView, WKNavigationDelegate {
         tearDown()
     }
 
-    /// The settings the wallpaper uses, if the app has put them where the sandbox lets this bundle read: a file
-    /// named "Earth Now.json" next to the .saver. (Whether the sandbox allows that is still to be tested.)
+    /// The settings the wallpaper uses, so the screen saver shows the same view. The screen saver host runs in a
+    /// sandbox with its own home folder and cannot ask for another app's preferences, but it may read files.
+    /// So this reads the app's preferences file from the real home folder. Fallback: a file named
+    /// "Earth Now.json" next to the .saver. Without either, the renderer's defaults.
+    /// The settings hold the user's places, so nothing of their content goes to the log.
     private var configJSON: String {
+        func valid(_ data: Data?) -> String? {
+            guard let data, (try? JSONSerialization.jsonObject(with: data)) is [String: Any] else { return nil }
+            return String(data: data, encoding: .utf8)
+        }
+        if let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir {
+            let prefs = URL(fileURLWithPath: String(cString: dir))
+                .appendingPathComponent("Library/Preferences/io.github.hensobo.earthnow.plist")
+            if let dict = NSDictionary(contentsOf: prefs), let s = valid(dict["config"] as? Data) {
+                saverLog("settings read from the app's preferences"); return s
+            }
+        }
         let file = bundle.bundleURL.deletingLastPathComponent().appendingPathComponent("Earth Now.json")
-        if let data = try? Data(contentsOf: file), (try? JSONSerialization.jsonObject(with: data)) != nil,
-           let s = String(data: data, encoding: .utf8) { saverLog("settings file read"); return s }
-        saverLog("no settings file readable, using defaults")
+        if let s = valid(try? Data(contentsOf: file)) { saverLog("settings file read"); return s }
+        saverLog("no settings readable, using defaults")
         return "{}"
     }
 
