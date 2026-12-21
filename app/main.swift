@@ -555,8 +555,15 @@ final class ScreenSaverInstaller: ObservableObject {
         installed = fm.fileExists(atPath: target.path)
     }
 
+    /// The screen saver lives in a pane of its own up to macOS 15 and inside Wallpaper since macOS 26.
+    /// An address System Settings does not know lands on General, so pick the one this system has.
     func openSystemSettings() {
-        if let u = URL(string: "x-apple.systempreferences:com.apple.ScreenSaver-Settings.extension") { NSWorkspace.shared.open(u) }
+        let own = "com.apple.ScreenSaver-Settings.extension"
+        let dir = URL(fileURLWithPath: "/System/Library/ExtensionKit/Extensions")
+        let names = (try? fm.contentsOfDirectory(atPath: dir.path)) ?? []
+        let hasOwnPane = names.contains { Bundle(url: dir.appendingPathComponent($0))?.bundleIdentifier == own }
+        let address = hasOwnPane ? own : "com.apple.Wallpaper-Settings.extension?ScreenSaver"
+        if let u = URL(string: "x-apple.systempreferences:" + address) { NSWorkspace.shared.open(u) }
     }
 
     /// At launch: tell the screen saver where the app is, and bring an installed screen saver up to date
