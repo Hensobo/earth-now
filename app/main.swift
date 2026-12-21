@@ -669,10 +669,14 @@ struct ScreenSaverGuide: View {
                     step(3, L("Scroll to the very bottom of the list, to Other."))
                     step(4, L("Scroll that row all the way to the right and click Earth Now.")) {
                         VStack(alignment: .leading, spacing: 7) {
-                            Text(L("Other")).font(.callout.weight(.semibold))
+                            HStack {
+                                Text(L("Other")).font(.callout.weight(.semibold))
+                                Spacer()
+                                Text(L("Show All")).font(.caption).foregroundStyle(.secondary)
+                            }
                             HStack(alignment: .top, spacing: 8) {
-                                ForEach(0..<3, id: \.self) { _ in tile(nil) }
-                                Image(systemName: "arrow.right").font(.callout.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 11)
+                                ForEach(0..<2, id: \.self) { _ in tile(nil) }
+                                Image(systemName: "arrow.right").font(.body.weight(.semibold)).foregroundStyle(Color.accentColor).padding(.top, 14)
                                 tile("Earth Now")
                                 Spacer(minLength: 0)
                             }
@@ -712,11 +716,12 @@ struct ScreenSaverGuide: View {
 
     /// A tile of the list: grey for any other screen saver, ringed and named for ours.
     private func tile(_ name: String?) -> some View {
-        VStack(spacing: 4) {
-            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(name == nil ? 0.12 : 0.22))
-                .frame(width: name == nil ? 46 : 58, height: 34)
-                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Color.accentColor, lineWidth: name == nil ? 0 : 2))
+        VStack(spacing: 5) {
+            RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(name == nil ? 0.12 : 0.22))
+                .frame(width: 72, height: 46)
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color.accentColor, lineWidth: name == nil ? 0 : 2.5))
             if let name { Text(name).font(.caption).fixedSize() }
+            else { Capsule().fill(Color.primary.opacity(0.12)).frame(width: 34, height: 6).padding(.top, 4) }
         }
     }
 
