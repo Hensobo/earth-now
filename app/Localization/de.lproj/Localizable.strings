@@ -182,9 +182,21 @@
 /* Screen saver */
 "Screen Saver" = "Bildschirmschoner";
 "Install" = "Installieren";
-"Open System Settings…" = "Systemeinstellungen öffnen …";
 "The screen saver could not be installed." = "Der Bildschirmschoner konnte nicht installiert werden.";
-"Installed. Choose Earth Now under Screen Saver in System Settings. It shows the same view as your wallpaper." = "Installiert. Wähle Earth Now in den Systemeinstellungen unter „Bildschirmschoner“. Er zeigt dieselbe Ansicht wie dein Hintergrund.";
-"Shows the same view as your wallpaper while the Mac is idle. After installing, choose Earth Now under Screen Saver in System Settings." = "Zeigt dieselbe Ansicht wie dein Hintergrund, wenn der Mac ruht. Wähle nach dem Installieren Earth Now in den Systemeinstellungen unter „Bildschirmschoner“.";
-"Installed. In System Settings, set Use Screen Saver to Custom and pick Earth Now. It shows the same view as your wallpaper." = "Installiert. Stelle in den Systemeinstellungen „Bildschirmschoner verwenden“ auf „Eigene“ und wähle Earth Now. Er zeigt dieselbe Ansicht wie dein Hintergrund.";
-"Shows the same view as your wallpaper while the Mac is idle. After installing, set Use Screen Saver to Custom in System Settings and pick Earth Now." = "Zeigt dieselbe Ansicht wie dein Hintergrund, wenn der Mac ruht. Stelle nach dem Installieren in den Systemeinstellungen „Bildschirmschoner verwenden“ auf „Eigene“ und wähle Earth Now.";
+"Set Up…" = "Einrichten …";
+"Installed. It shows the same view as your wallpaper once you have chosen it in System Settings." = "Installiert. Er zeigt dieselbe Ansicht wie dein Hintergrund, sobald du ihn in den Systemeinstellungen ausgewählt hast.";
+"Shows the same view as your wallpaper while the Mac is idle." = "Zeigt dieselbe Ansicht wie dein Hintergrund, wenn der Mac ruht.";
+"Turn on the screen saver" = "Bildschirmschoner einschalten";
+"It is installed. macOS wants you to choose it once." = "Er ist installiert. macOS möchte, dass du ihn einmal auswählst.";
+"Click Continue. System Settings opens at Screen Saver." = "Klicke auf „Weiter“. Die Systemeinstellungen öffnen sich beim Bildschirmschoner.";
+"Set Use Screen Saver to Custom." = "Stelle „Bildschirmschoner verwenden“ auf „Eigene“.";
+"Use Screen Saver" = "Bildschirmschoner verwenden";
+"Automatic" = "Automatisch";
+"Custom" = "Eigene";
+"Pick Earth Now in the list below it." = "Wähle Earth Now in der Liste darunter.";
+"Click Done." = "Klicke auf „Fertig“.";
+"Pick Earth Now in the list of screen savers." = "Wähle Earth Now in der Liste der Bildschirmschoner.";
+"Open Again" = "Erneut öffnen";
+"Close" = "Schließen";
+"Not Now" = "Nicht jetzt";
+"Continue" = "Weiter";

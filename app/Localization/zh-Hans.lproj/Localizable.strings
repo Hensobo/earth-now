@@ -184,9 +184,21 @@
 /* Screen saver */
 "Screen Saver" = "屏幕保护程序";
 "Install" = "安装";
-"Open System Settings…" = "打开系统设置…";
 "The screen saver could not be installed." = "无法安装屏幕保护程序。";
-"Installed. Choose Earth Now under Screen Saver in System Settings. It shows the same view as your wallpaper." = "已安装。请在系统设置的“屏幕保护程序”中选择 Earth Now。它显示与你的墙纸相同的视角。";
-"Shows the same view as your wallpaper while the Mac is idle. After installing, choose Earth Now under Screen Saver in System Settings." = "Mac 闲置时显示与你的墙纸相同的视角。安装后，请在系统设置的“屏幕保护程序”中选择 Earth Now。";
-"Installed. In System Settings, set Use Screen Saver to Custom and pick Earth Now. It shows the same view as your wallpaper." = "已安装。请在系统设置中将“使用屏幕保护程序”设为“自定义”，然后选择 Earth Now。它显示与你的墙纸相同的视角。";
-"Shows the same view as your wallpaper while the Mac is idle. After installing, set Use Screen Saver to Custom in System Settings and pick Earth Now." = "Mac 闲置时显示与你的墙纸相同的视角。安装后，请在系统设置中将“使用屏幕保护程序”设为“自定义”，然后选择 Earth Now。";
+"Set Up…" = "设置…";
+"Installed. It shows the same view as your wallpaper once you have chosen it in System Settings." = "已安装。在系统设置中选择它之后，它会显示与你的墙纸相同的视角。";
+"Shows the same view as your wallpaper while the Mac is idle." = "Mac 闲置时显示与你的墙纸相同的视角。";
+"Turn on the screen saver" = "启用屏幕保护程序";
+"It is installed. macOS wants you to choose it once." = "已安装。macOS 需要你手动选择一次。";
+"Click Continue. System Settings opens at Screen Saver." = "点按“继续”。系统设置会打开屏幕保护程序。";
+"Set Use Screen Saver to Custom." = "将“使用屏幕保护程序”设为“自定义”。";
+"Use Screen Saver" = "使用屏幕保护程序";
+"Automatic" = "自动";
+"Custom" = "自定义";
+"Pick Earth Now in the list below it." = "在下方的列表中选择 Earth Now。";
+"Click Done." = "点按“完成”。";
+"Pick Earth Now in the list of screen savers." = "在屏幕保护程序列表中选择 Earth Now。";
+"Open Again" = "再次打开";
+"Close" = "关闭";
+"Not Now" = "以后";
+"Continue" = "继续";

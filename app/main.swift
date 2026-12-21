@@ -546,7 +546,7 @@ final class ScreenSaverInstaller: ObservableObject {
     }
 
     func install() {
-        do { try copy(); failed = false; installed = true; openSystemSettings() }
+        do { try copy(); failed = false; installed = true; showGuide() }
         catch { failed = true; installed = fm.fileExists(atPath: target.path) }
     }
 
@@ -567,6 +567,31 @@ final class ScreenSaverInstaller: ObservableObject {
     func openSystemSettings() {
         let address = hasOwnPane ? Self.ownPane : "com.apple.Wallpaper-Settings.extension?ScreenSaver"
         if let u = URL(string: "x-apple.systempreferences:" + address) { NSWorkspace.shared.open(u) }
+    }
+
+    /// Installing is not enough: macOS wants the screen saver chosen by hand, a few clicks deep in
+    /// System Settings. The guide shows those clicks, opens System Settings and stays on top of it.
+    private var guide: NSPanel?
+    func showGuide() {
+        guide?.close()
+        let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 100),
+                        styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false)
+        p.titlebarAppearsTransparent = true
+        p.titleVisibility = .hidden
+        p.isMovableByWindowBackground = true
+        p.isReleasedWhenClosed = false
+        p.level = .floating
+        p.hidesOnDeactivate = false
+        let host = NSHostingView(rootView: ScreenSaverGuide(newPane: !hasOwnPane,
+                                                            open: { [weak self] in self?.openSystemSettings() },
+                                                            close: { [weak p] in p?.close() }))
+        p.contentView = host
+        p.setContentSize(host.fittingSize)
+        if let v = (NSApp.keyWindow?.screen ?? NSScreen.main)?.visibleFrame {
+            p.setFrameTopLeftPoint(NSPoint(x: v.maxX - p.frame.width - 24, y: v.maxY - 24))   // top right, beside System Settings
+        }
+        guide = p
+        p.orderFrontRegardless()
     }
 
     /// At launch: tell the screen saver where the app is, and bring an installed screen saver up to date
@@ -591,21 +616,97 @@ struct ScreenSaverRow: View {
                 Text(L("Screen Saver"))
                 Spacer()
                 if saver.installed {
-                    Button(L("Open System Settings…")) { saver.openSystemSettings() }
+                    Button(L("Set Up…")) { saver.showGuide() }
                     Button(L("Remove")) { saver.remove() }
                 } else {
                     Button(L("Install")) { saver.install() }
                 }
             }
             Text(saver.failed ? L("The screen saver could not be installed.")
-                 : saver.installed
-                 ? (saver.hasOwnPane
-                    ? L("Installed. Choose Earth Now under Screen Saver in System Settings. It shows the same view as your wallpaper.")
-                    : L("Installed. In System Settings, set Use Screen Saver to Custom and pick Earth Now. It shows the same view as your wallpaper."))
-                 : (saver.hasOwnPane
-                    ? L("Shows the same view as your wallpaper while the Mac is idle. After installing, choose Earth Now under Screen Saver in System Settings.")
-                    : L("Shows the same view as your wallpaper while the Mac is idle. After installing, set Use Screen Saver to Custom in System Settings and pick Earth Now.")))
+                 : saver.installed ? L("Installed. It shows the same view as your wallpaper once you have chosen it in System Settings.")
+                 : L("Shows the same view as your wallpaper while the Mac is idle."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+final class GuideState: ObservableObject { @Published var opened = false }
+
+/// The steps to choose the screen saver in System Settings, with the controls drawn the way they look there.
+/// The quoted labels are Apple's own words in each language.
+struct ScreenSaverGuide: View {
+    let newPane: Bool
+    let open: () -> Void
+    let close: () -> Void
+    // (a state object, like everywhere in this file: this toolchain cannot expand @State)
+    @StateObject private var state = GuideState()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L("Turn on the screen saver")).font(.title2.weight(.semibold))
+                Text(L("It is installed. macOS wants you to choose it once."))
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                step(1, L("Click Continue. System Settings opens at Screen Saver."))
+                if newPane {
+                    step(2, L("Set Use Screen Saver to Custom.")) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(L("Use Screen Saver")).lineLimit(1)
+                            HStack(spacing: 10) {
+                                radio(L("Automatic"), on: false).padding(.leading, 7)
+                                radio(L("Custom"), on: true)
+                                    .padding(.horizontal, 7).padding(.vertical, 4)
+                                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Color.accentColor, lineWidth: 2))
+                                Spacer(minLength: 0)
+                            }
+                        }
+                        .font(.callout)
+                        .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 9)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.06)))
+                    }
+                    step(3, L("Pick Earth Now in the list below it."))
+                    step(4, L("Click Done."))
+                } else {
+                    step(2, L("Pick Earth Now in the list of screen savers."))
+                }
+            }
+            HStack {
+                Spacer()
+                if state.opened {
+                    Button(L("Open Again")) { open() }
+                    Button(L("Close")) { close() }.keyboardShortcut(.defaultAction)
+                } else {
+                    Button(L("Not Now")) { close() }
+                    Button(L("Continue")) { state.opened = true; open() }.keyboardShortcut(.defaultAction)
+                }
+            }
+        }
+        .padding(.horizontal, 22).padding(.top, 30).padding(.bottom, 20)
+        .frame(width: 380)
+    }
+
+    private func radio(_ title: String, on: Bool) -> some View {
+        HStack(spacing: 5) {
+            ZStack {
+                Circle().fill(on ? Color.accentColor : Color.primary.opacity(0.12)).frame(width: 14, height: 14)
+                if on { Circle().fill(.white).frame(width: 5, height: 5) }
+            }
+            Text(title).lineLimit(1).fixedSize()
+        }
+    }
+
+    private func step(_ n: Int, _ text: String) -> some View { step(n, text) { EmptyView() } }
+
+    private func step<Extra: View>(_ n: Int, _ text: String, @ViewBuilder extra: () -> Extra) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text("\(n)").font(.callout.weight(.semibold)).foregroundStyle(.white)
+                .frame(width: 24, height: 24).background(Circle().fill(Color.accentColor))
+            VStack(alignment: .leading, spacing: 8) {
+                Text(text).font(.body).fixedSize(horizontal: false, vertical: true).padding(.top, 2)
+                extra()
+            }
         }
     }
 }
