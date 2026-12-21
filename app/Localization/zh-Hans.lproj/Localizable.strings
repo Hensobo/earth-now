@@ -195,7 +195,9 @@
 "Use Screen Saver" = "使用屏幕保护程序";
 "Automatic" = "自动";
 "Custom" = "自定义";
-"Pick Earth Now in the list below it." = "在下方的列表中选择 Earth Now。";
+"Scroll to the very bottom of the list, to Other." = "将列表滚动到最底部的“其他”。";
+"Scroll that row all the way to the right and click Earth Now." = "将这一行滚动到最右侧，然后点按 Earth Now。";
+"Other" = "其他";
 "Click Done." = "点按“完成”。";
 "Pick Earth Now in the list of screen savers." = "在屏幕保护程序列表中选择 Earth Now。";
 "Open Again" = "再次打开";

@@ -666,8 +666,21 @@ struct ScreenSaverGuide: View {
                         .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 9)
                         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.06)))
                     }
-                    step(3, L("Pick Earth Now in the list below it."))
-                    step(4, L("Click Done."))
+                    step(3, L("Scroll to the very bottom of the list, to Other."))
+                    step(4, L("Scroll that row all the way to the right and click Earth Now.")) {
+                        VStack(alignment: .leading, spacing: 7) {
+                            Text(L("Other")).font(.callout.weight(.semibold))
+                            HStack(alignment: .top, spacing: 8) {
+                                ForEach(0..<3, id: \.self) { _ in tile(nil) }
+                                Image(systemName: "arrow.right").font(.callout.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 11)
+                                tile("Earth Now")
+                                Spacer(minLength: 0)
+                            }
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 9)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.06)))
+                    }
+                    step(5, L("Click Done."))
                 } else {
                     step(2, L("Pick Earth Now in the list of screen savers."))
                 }
@@ -694,6 +707,16 @@ struct ScreenSaverGuide: View {
                 if on { Circle().fill(.white).frame(width: 5, height: 5) }
             }
             Text(title).lineLimit(1).fixedSize()
+        }
+    }
+
+    /// A tile of the list: grey for any other screen saver, ringed and named for ours.
+    private func tile(_ name: String?) -> some View {
+        VStack(spacing: 4) {
+            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(name == nil ? 0.12 : 0.22))
+                .frame(width: name == nil ? 46 : 58, height: 34)
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Color.accentColor, lineWidth: name == nil ? 0 : 2))
+            if let name { Text(name).font(.caption).fixedSize() }
         }
     }
 
