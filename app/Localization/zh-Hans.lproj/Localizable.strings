@@ -188,3 +188,5 @@
 "The screen saver could not be installed." = "无法安装屏幕保护程序。";
 "Installed. Choose Earth Now under Screen Saver in System Settings. It shows the same view as your wallpaper." = "已安装。请在系统设置的“屏幕保护程序”中选择 Earth Now。它显示与你的墙纸相同的视角。";
 "Shows the same view as your wallpaper while the Mac is idle. After installing, choose Earth Now under Screen Saver in System Settings." = "Mac 闲置时显示与你的墙纸相同的视角。安装后，请在系统设置的“屏幕保护程序”中选择 Earth Now。";
+"Installed. In System Settings, set Use Screen Saver to Custom and pick Earth Now. It shows the same view as your wallpaper." = "已安装。请在系统设置中将“使用屏幕保护程序”设为“自定义”，然后选择 Earth Now。它显示与你的墙纸相同的视角。";
+"Shows the same view as your wallpaper while the Mac is idle. After installing, set Use Screen Saver to Custom in System Settings and pick Earth Now." = "Mac 闲置时显示与你的墙纸相同的视角。安装后，请在系统设置中将“使用屏幕保护程序”设为“自定义”，然后选择 Earth Now。";

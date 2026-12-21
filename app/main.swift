@@ -557,12 +557,15 @@ final class ScreenSaverInstaller: ObservableObject {
 
     /// The screen saver lives in a pane of its own up to macOS 15 and inside Wallpaper since macOS 26.
     /// An address System Settings does not know lands on General, so pick the one this system has.
-    func openSystemSettings() {
-        let own = "com.apple.ScreenSaver-Settings.extension"
+    private static let ownPane = "com.apple.ScreenSaver-Settings.extension"
+    let hasOwnPane: Bool = {
         let dir = URL(fileURLWithPath: "/System/Library/ExtensionKit/Extensions")
-        let names = (try? fm.contentsOfDirectory(atPath: dir.path)) ?? []
-        let hasOwnPane = names.contains { Bundle(url: dir.appendingPathComponent($0))?.bundleIdentifier == own }
-        let address = hasOwnPane ? own : "com.apple.Wallpaper-Settings.extension?ScreenSaver"
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        return names.contains { Bundle(url: dir.appendingPathComponent($0))?.bundleIdentifier == ScreenSaverInstaller.ownPane }
+    }()
+
+    func openSystemSettings() {
+        let address = hasOwnPane ? Self.ownPane : "com.apple.Wallpaper-Settings.extension?ScreenSaver"
         if let u = URL(string: "x-apple.systempreferences:" + address) { NSWorkspace.shared.open(u) }
     }
 
@@ -595,8 +598,13 @@ struct ScreenSaverRow: View {
                 }
             }
             Text(saver.failed ? L("The screen saver could not be installed.")
-                 : saver.installed ? L("Installed. Choose Earth Now under Screen Saver in System Settings. It shows the same view as your wallpaper.")
-                 : L("Shows the same view as your wallpaper while the Mac is idle. After installing, choose Earth Now under Screen Saver in System Settings."))
+                 : saver.installed
+                 ? (saver.hasOwnPane
+                    ? L("Installed. Choose Earth Now under Screen Saver in System Settings. It shows the same view as your wallpaper.")
+                    : L("Installed. In System Settings, set Use Screen Saver to Custom and pick Earth Now. It shows the same view as your wallpaper."))
+                 : (saver.hasOwnPane
+                    ? L("Shows the same view as your wallpaper while the Mac is idle. After installing, choose Earth Now under Screen Saver in System Settings.")
+                    : L("Shows the same view as your wallpaper while the Mac is idle. After installing, set Use Screen Saver to Custom in System Settings and pick Earth Now.")))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
