@@ -8,38 +8,73 @@
 //  - Since macOS 14 it does not reliably call stopAnimation when the screen saver ends, and it keeps old
 //    instances alive. The distributed notification com.apple.screensaver.willstop tells when it ends;
 //    then the page is torn down so nothing keeps rendering behind the desktop.
-//  - It runs sandboxed: it cannot read the app's settings. For now the view comes from a file next to the
-//    bundle if the sandbox lets it be read, otherwise from the built-in defaults.
+//  - It runs sandboxed with a home folder of its own and cannot ask for the app's preferences, but it may
+//    read files. So the settings, the renderer and the Ultra detail pack are read from where the app keeps them.
 import AppKit
 import os
 import ScreenSaver
 import WebKit
 
-/// Serves the renderer's files from the bundle as earth://app/… (file:// does not allow ES modules).
+/// Serves the renderer's files as earth://app/… (file:// does not allow ES modules), the way the app does:
+/// its web folder, the Ultra detail pack under /ultra/ and today's images of the Sun under /remote/sdo/.
 final class SaverSchemeHandler: NSObject, WKURLSchemeHandler {
     let root: URL
-    init(root: URL) { self.root = root }
+    /// The folder of the Ultra detail pack the app downloaded, if there is one
+    let ultra: URL?
+    init(root: URL, ultra: URL?) { self.root = root; self.ultra = ultra }
 
     private static let mime = ["html": "text/html", "js": "text/javascript", "json": "application/json", "jpg": "image/jpeg",
                                "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp", "glb": "model/gltf-binary",
                                "bin": "application/octet-stream", "txt": "text/plain", "tle": "text/plain"]
+    /// Same two files as the app (NASA's server does not allow browser requests from other sites).
+    private static let sdoFiles: Set<String> = ["latest_2048_0304.jpg", "latest_1024_HMIIC.jpg"]
+    private var stopped = Set<ObjectIdentifier>()
 
-    func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
-        guard let url = task.request.url else { return }
-        var path = url.path
-        if path.isEmpty || path == "/" { path = "/index.html" }
-        let file = root.appendingPathComponent(String(path.dropFirst())).standardizedFileURL
-        guard file.path.hasPrefix(root.standardizedFileURL.path), let data = try? Data(contentsOf: file) else {
-            task.didFailWithError(URLError(.fileDoesNotExist)); return
-        }
-        let type = Self.mime[file.pathExtension.lowercased()] ?? "application/octet-stream"
+    private func respond(_ task: WKURLSchemeTask, _ url: URL, _ data: Data, type: String) {
         task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
                                         headerFields: ["Content-Type": type, "Access-Control-Allow-Origin": "*"])!)
         task.didReceive(data)
         task.didFinish()
     }
 
-    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+    private func serve(_ task: WKURLSchemeTask, _ url: URL, base: URL, path: String) {
+        let file = base.appendingPathComponent(path).standardizedFileURL
+        guard file.path.hasPrefix(base.standardizedFileURL.path), let data = try? Data(contentsOf: file) else {
+            task.didFailWithError(URLError(.fileDoesNotExist)); return
+        }
+        respond(task, url, data, type: Self.mime[file.pathExtension.lowercased()] ?? "application/octet-stream")
+    }
+
+    private func remote(_ task: WKURLSchemeTask, _ url: URL) {
+        let name = url.lastPathComponent
+        guard Self.sdoFiles.contains(name), let source = URL(string: "https://sdo.gsfc.nasa.gov/assets/img/latest/\(name)") else {
+            task.didFailWithError(URLError(.fileDoesNotExist)); return
+        }
+        let id = ObjectIdentifier(task)
+        URLSession.shared.dataTask(with: source) { [weak self] data, response, _ in
+            DispatchQueue.main.async {
+                guard let self, !self.stopped.contains(id) else { return }
+                guard let data, (response as? HTTPURLResponse)?.statusCode == 200 else {
+                    task.didFailWithError(URLError(.badServerResponse)); return
+                }
+                self.respond(task, url, data, type: "image/jpeg")
+            }
+        }.resume()
+    }
+
+    func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+        guard let url = task.request.url else { return }
+        if url.path.hasPrefix("/remote/sdo/") { return remote(task, url) }
+        if url.path.hasPrefix("/ultra/") {
+            guard let ultra else { task.didFailWithError(URLError(.fileDoesNotExist)); return }
+            return serve(task, url, base: ultra, path: String(url.path.dropFirst("/ultra/".count)))
+        }
+        var path = url.path
+        if path.isEmpty || path == "/" { path = "/index.html" }
+        serve(task, url, base: root, path: String(path.dropFirst()))
+    }
+
+    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) { stopped.insert(ObjectIdentifier(task)) }
 }
 
 /// One line in the system log (Console, or `log show --predicate 'eventMessage CONTAINS "EarthNowSaver"'`), to see what the host does.
@@ -120,6 +155,19 @@ final class EarthNowSaverView: ScreenSaverView, WKNavigationDelegate {
         return nil
     }
 
+    /// The Ultra detail pack, if the app has downloaded it: ~/Library/Application Support/Earth Now/ultra-<n>
+    /// with a manifest.json inside. The newest one counts.
+    private var ultraPack: URL? {
+        guard let dir = realHome?.appendingPathComponent("Library/Application Support/Earth Now") else { return nil }
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        let packs = names.compactMap { n -> (Int, URL)? in
+            guard n.hasPrefix("ultra-"), let v = Int(n.dropFirst("ultra-".count)) else { return nil }
+            let u = dir.appendingPathComponent(n, isDirectory: true)
+            return FileManager.default.fileExists(atPath: u.appendingPathComponent("manifest.json").path) ? (v, u) : nil
+        }
+        return packs.max { $0.0 < $1.0 }?.1
+    }
+
     /// The settings the wallpaper uses, so the screen saver shows the same view. The screen saver host runs in a
     /// sandbox with its own home folder and cannot ask for another app's preferences, but it may read files.
     /// So this reads the app's preferences file from the real home folder. Fallback: a file named
@@ -142,13 +190,15 @@ final class EarthNowSaverView: ScreenSaverView, WKNavigationDelegate {
     private func load() {
         guard let root = webRoot else { return }
         let conf = WKWebViewConfiguration()
-        conf.setURLSchemeHandler(SaverSchemeHandler(root: root), forURLScheme: "earth")
+        let ultra = ultraPack
+        saverLog("ultra pack: \(ultra == nil ? "none" : "found")")
+        conf.setURLSchemeHandler(SaverSchemeHandler(root: root, ultra: ultra), forURLScheme: "earth")
         conf.websiteDataStore = .nonPersistent()
         // The host counts as hidden; the renderer must not wait for a visible page. No info line on a screen saver.
         conf.userContentController.addUserScript(WKUserScript(source: """
             Object.defineProperty(Document.prototype, 'hidden', { get: () => false });
             Object.defineProperty(Document.prototype, 'visibilityState', { get: () => 'visible' });
-            window.__initialConfig = Object.assign(\(configJSON), { hud: false });
+            window.__initialConfig = Object.assign(\(configJSON), { hud: false, ultraBase: "\(ultra == nil ? "" : "ultra/")" });
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let w = WKWebView(frame: bounds, configuration: conf)
         w.autoresizingMask = [.width, .height]
