@@ -1,0 +1,65 @@
+# Builds the Windows prototype (windows/, issue 10), starts it once on the runner's desktop and
+# saves the program, its log and a picture of the desktop as artifacts.
+name: Windows
+
+on:
+  push:
+    paths: ['windows/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $v = (Get-Content VERSION -Raw).Trim()
+          dotnet publish windows/EarthNow.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:Version=$v -o build/windows
+          Copy-Item web build/windows/web -Recurse
+          Remove-Item build/windows/web/tests -Recurse -ErrorAction SilentlyContinue
+          Get-ChildItem build/windows | Format-Table Name, Length
+
+      - name: Start it once and take a picture of the desktop
+        shell: pwsh
+        run: |
+          $p = Start-Process build/windows/EarthNow.exe -PassThru
+          Start-Sleep -Seconds 40
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          New-Item -ItemType Directory -Force out | Out-Null
+          $bmp.Save("out/desktop.png")
+          "running after 40 s: " + (-not $p.HasExited)
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+          $log = "$env:LOCALAPPDATA\Earth Now\log.txt"
+          if (Test-Path $log) { Copy-Item $log out/log.txt; Get-Content $log } else { "no log written" }
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: EarthNow-windows
+          path: build/windows
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: windows-first-run
+          path: out
+          if-no-files-found: warn
