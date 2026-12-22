@@ -103,8 +103,14 @@ sealed class Wallpaper : Form
         await Task.Delay(10000);
         try
         {
-            var n = await web.CoreWebView2.ExecuteScriptAsync(
-                "new Promise(r => { let n = 0; const f = () => { n++; requestAnimationFrame(f); }; requestAnimationFrame(f); setTimeout(() => r(n), 2000); })");
+            // ExecuteScriptAsync does not wait for promises: start a counter in the page, read it two seconds later.
+            await web.CoreWebView2.ExecuteScriptAsync(
+                "window.__frames = 0; (function f() { window.__frames++; requestAnimationFrame(f); })();");
+            await Task.Delay(2000);
+            var n = await web.CoreWebView2.ExecuteScriptAsync("window.__frames");
+            var gl = await web.CoreWebView2.ExecuteScriptAsync(
+                "(() => { try { const c = document.createElement('canvas').getContext('webgl2'); const e = c.getExtension('WEBGL_debug_renderer_info'); return e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'webgl2 without renderer name'; } catch (x) { return 'no webgl2'; } })()");
+            Log.Line("graphics: " + gl);
             Log.Line($"after 10 s: {n} frames in 2 s");
         }
         catch (Exception ex) { Log.Line("frame count failed: " + ex.Message); }

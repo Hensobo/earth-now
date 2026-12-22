@@ -12,6 +12,8 @@
     <RootNamespace>EarthNow</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>..\design\icon\favicon.ico</ApplicationIcon>
+    <!-- Self-contained single file: packed, or the program alone is about 150 MB. -->
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <Product>Earth Now</Product>
     <Company>Henning Sobota</Company>
     <Copyright>© 2026 Henning Sobota · MIT License</Copyright>
