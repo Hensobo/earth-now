@@ -4,6 +4,33 @@ All notable changes to Earth Now are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [2.0.0] - Unreleased
+
+### Added
+- The Moon, the Sun and the planets: Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune and Pluto
+  can be chosen instead of Earth. Pluto uses the map New Horizons brought back.
+- The Sun in two views: the live disc from NASA's Solar Dynamics Observatory, and a 3D view with
+  loops, fans and glowing gas where the real active regions are.
+- Pinned places: mark places on the globe with a name of your own, an icon and their local time.
+  The main place and the markers are separate, and the menu has a switch for the markers.
+- Screen saver: Earth Now can install a screen saver that shows the same view as the wallpaper.
+  It is installed from the settings, a short guide shows how to choose it in System Settings, and it
+  is kept up to date when the app is updated.
+
+### Changed
+- New app icon, drawn from the app's own maps of Earth.
+- The ISS has the look of the pinned places: a white marker, its name on frosted glass, a trail that
+  fades out behind it and fine dots for the path ahead.
+- The settings window has pages with tabs below the preview instead of one long list, and every
+  option is always shown.
+- The menu bar menu looks like the system's own, and the desktop follows while it is open.
+- Earth: the atmosphere is drawn in layers like in photos from orbit, clouds have height, twilight
+  stays on the limb and the night glow is green, its real colour.
+- Mercury, the Moon, Mars, Jupiter and Saturn come in 8K, Venus in 4K.
+- The About window has a picture.
+
+[2.0.0]: https://github.com/Hensobo/earth-now/compare/v1.1.2...release/2.0
+
 ## [1.1.2] - 2026-12-18
 
 ### Fixed
