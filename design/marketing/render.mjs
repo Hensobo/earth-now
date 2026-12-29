@@ -70,11 +70,25 @@ const planetViews = [
   ['lunar-eclipse', '2026-03-03T11:33:00Z', 'body=moon&motion=earth&zoom=0.8&tilt=0'],
   ['earth-moon', '2026-11-20T12:00:00Z', 'body=earth&motion=earth-moon&iss=0&fx=0'],
   ['sun', '2026-11-05T12:00:00Z', 'body=sun&motion=fixed&zoom=0.62&tilt=0'],
+  ['sun-3d', '2026-11-05T12:00:00Z', 'body=sun&motion=fixed&zoom=0.62&tilt=0&sun3d=1'],
+  ['pluto', '2026-11-04T21:00:00Z', 'body=pluto&motion=fixed&lat=20&lon=180&zoom=0.62&tilt=18'],
+  // Pinned places with their local time (issue 11), four example cities
+  ['pinned-places', '2026-11-04T10:00:00Z', 'body=earth&motion=fixed&lat=34&lon=22&zoom=1.6&tilt=0&iss=0&fx=0&pins='
+    + encodeURIComponent('Lisbon,38.72,-9.14,Europe/Lisbon,star;Rome,41.9,12.5,Europe/Rome,home;Cairo,30.04,31.24,Africa/Cairo,heart;Dubai,25.2,55.27,Asia/Dubai,plane')],
 ];
 const portraits = { sun: 0, mercury: 5, venus: 5, earth: 20, moon: 5, mars: 10, jupiter: 10, saturn: -25, uranus: 40, neptune: -10, pluto: 20 };
 
 const only = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 const want = (name) => !only.length || only.includes(name);
+
+// PNG to JPEG: ImageMagick where it is installed, otherwise the Mac's own sips.
+const hasConvert = (() => { try { execFileSync('convert', ['-version'], { stdio: 'ignore' }); return true; } catch { return false; } })();
+function toJpeg(png, quality = '88') {
+  const jpg = png.replace('.png', '.jpg');
+  if (hasConvert) execFileSync('convert', [png, '-strip', '-quality', quality, jpg]);
+  else execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', quality, png, '--out', jpg], { stdio: 'ignore' });
+  execFileSync('rm', [png]);
+}
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 await mkdir('docs/screenshots/views', { recursive: true });
@@ -88,8 +102,7 @@ if (!process.argv.includes('--mockups-only')) {
     await page.waitForTimeout(14000);  // camera settles, textures load
     const png = `docs/screenshots/views/${name}.png`;
     await page.screenshot({ path: png, timeout: 180000 });
-    execFileSync('convert', [png, '-strip', '-quality', '88', png.replace('.png', '.jpg')]);
-    execFileSync('rm', [png]);
+    toJpeg(png);
     await page.close();
     console.log('view', name);
   }
@@ -104,8 +117,7 @@ if (!process.argv.includes('--mockups-only')) {
     await page.waitForTimeout(12000);
     const png = `docs/screenshots/planets/${name}.png`;
     await page.screenshot({ path: png, timeout: 180000 });
-    execFileSync('convert', [png, '-strip', '-quality', '88', png.replace('.png', '.jpg')]);
-    execFileSync('rm', [png]);
+    toJpeg(png);
     await page.close();
     console.log('planet', name);
   }
@@ -118,7 +130,8 @@ if (!process.argv.includes('--mockups-only')) {
     await page.waitForTimeout(9000);
     const png = `docs/screenshots/planets/portrait-${id}.png`;
     await page.screenshot({ path: png, timeout: 180000 });
-    execFileSync('convert', [png, '-resize', '128x128', '-strip', '-quality', '90', `web/thumbs/${id}.jpg`]);
+    // The small pictures for the app's planet row (only with ImageMagick, so a run without it leaves them alone)
+    if (hasConvert) execFileSync('convert', [png, '-resize', '128x128', '-strip', '-quality', '90', `web/thumbs/${id}.jpg`]);
     await page.close();
     console.log('portrait', id);
   }
@@ -140,8 +153,7 @@ for (const [name, query, w, h] of mockups) {
   const png = `docs/screenshots/${name}.png`;
   await page.screenshot({ path: png, timeout: 180000 });
   if (name !== 'social-preview') {
-    execFileSync('convert', [png, '-strip', '-quality', '88', png.replace('.png', '.jpg')]);
-    execFileSync('rm', [png]);
+    toJpeg(png);
   }
   await page.close();
   console.log('mockup', name);

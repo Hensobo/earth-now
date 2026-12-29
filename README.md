@@ -35,26 +35,29 @@ sun rises and sets in the right places, cities light up as night falls, and the 
 hours old. Glance at it between two emails and you'll know where it's morning, where it's night, and
 where the big storms are. It's calm, it's real, and it barely touches your battery.
 
-## New in 1.1
+## New in 2.0
 
-- 🌌 **Auroras, only when they are really there.** Northern and southern lights on the night side,
-  placed and brightened by NOAA's live aurora nowcast. Where NOAA sees none, Earth Now shows none.
-  Switch on *3D auroras* and they stand up as curtains above the horizon.
-- 🛰️ **The ISS, live.** The space station's real position and orbit, shown with NASA's 3D model
-  (the solar arrays track the Sun), plus two views: *ISS Chase* and *Above the ISS*.
-- ✨ **A real night sky.** The stars sit where they really are, from the Yale Bright Star Catalogue,
-  with NASA's Milky Way behind them. Over the night side the faint ones come out. Switch on
-  *Constellations & deep-sky objects* and the constellation figures, their names and more than 120
-  nebulae, star clusters and galaxies are marked.
-- 👀 **When to look up.** The info line tells you when the ISS is next visible from your place.
-- 🔍 **Sharper textures.** *High* shows night lights and clouds in 8K. *Ultra* adds NASA's
-  full-resolution maps around the place you look at (a detail pack of about 33 MB, downloaded once).
-- 🇨🇳 **Simplified Chinese**, translated by [@WDMoonMoonBird](https://github.com/WDMoonMoonBird).
+- 🪐 **More than Earth.** The Moon, the Sun, Mercury, Venus, Mars, Jupiter, Saturn, Uranus and Neptune,
+  each lit by the Sun from where it really is right now. Pluto is there too, with the map New
+  Horizons brought back.
+- ☀️ **The Sun, live.** Today's image from NASA's Solar Dynamics Observatory, or a 3D view with
+  loops, fans and glowing gas where the real active regions are.
+- 🌒 **Eclipses and Earth with the Moon.** The Moon's shadow crosses the Earth during a solar
+  eclipse, the Moon turns red during a lunar one, and a view of its own shows both together.
+- 📍 **Pinned places.** Mark the places that matter to you with a name, an icon and their local time.
+- 🖥️ **Screen saver.** Earth Now installs a screen saver that shows the same view as your wallpaper.
+  A short guide shows how to choose it in System Settings.
+- 🎨 **A fresh look.** New app icon, a settings window with tabs, a menu that looks like the system's
+  own, and an atmosphere drawn in layers like in photos from orbit.
+
+![The Sun, the Moon and the planets in Earth Now](docs/screenshots/planets-lineup.jpg)
 
 | | |
 |---|---|
-| ![ISS Chase](docs/screenshots/planets/iss-chase.jpg) **ISS Chase** along its real orbit | ![Above the ISS](docs/screenshots/planets/iss-above.jpg) **Above the ISS** with the route ahead |
-| ![ISS orbit](docs/screenshots/planets/iss-orbit.jpg) **The ISS** and its orbit | ![Aurora over the North Atlantic](docs/screenshots/planets/aurora.jpg) **3D auroras** over the North Atlantic, from NOAA's data of 10 December 2026 |
+| ![Saturn](docs/screenshots/planets/saturn.jpg) **Saturn** with its rings and their shadow | ![Mars](docs/screenshots/planets/mars.jpg) **Mars**, lit as it is today |
+| ![The Sun in 3D](docs/screenshots/planets/sun-3d.jpg) **The Sun** in 3D | ![Pluto](docs/screenshots/planets/pluto.jpg) **Pluto**, as New Horizons saw it |
+| ![Solar eclipse](docs/screenshots/planets/solar-eclipse.jpg) **Solar eclipse** of 2 August 2027 | ![Earth and Moon](docs/screenshots/planets/earth-moon.jpg) **Earth and Moon** together |
+| ![Pinned places](docs/screenshots/planets/pinned-places.jpg) **Pinned places** with their local time | ![ISS Chase](docs/screenshots/planets/iss-chase.jpg) **ISS Chase** along its real orbit |
 
 ## Features
 
@@ -63,6 +66,17 @@ where the big storms are. It's calm, it's real, and it barely touches your batte
 - ☁️ **Live clouds** from weather satellites, refreshed every three hours. Offline, built-in clouds
   take over.
 - 🌃 **City lights** glow on the night side, from NASA's Black Marble images.
+- 🌌 **Auroras, only when they are really there.** Northern and southern lights on the night side,
+  placed and brightened by NOAA's live aurora nowcast. Where NOAA sees none, Earth Now shows none.
+  Switch on *3D auroras* and they stand up as curtains above the horizon.
+- 🛰️ **The ISS, live.** The space station's real position and orbit, shown with NASA's 3D model,
+  plus two views: *ISS Chase* and *Above the ISS*. The info line tells you when it is next visible
+  from your place.
+- ✨ **A real night sky.** The stars sit where they really are, from the Yale Bright Star Catalogue,
+  with NASA's Milky Way behind them. Switch on *Constellations & deep-sky objects* and the
+  constellation figures, their names and more than 120 nebulae, star clusters and galaxies are marked.
+- 🔍 **Sharp textures.** *High* shows night lights and clouds in 8K. *Ultra* adds NASA's
+  full-resolution maps around the place you look at (a detail pack of about 33 MB, downloaded once).
 - 🔭 **Five views** – Whole Earth, Close-up, Horizon, Side View (Earth left or right) and Far Out – or
   fine-tune zoom, tilt and framing and save your own.
 - 📍 **Your place** – search any city or address and the camera glides there.
@@ -71,7 +85,8 @@ where the big storms are. It's calm, it's real, and it barely touches your batte
   second); covered or sleeping screens pause completely.
 - 🖥️ **Every display, every Space** – below your desktop icons, clicks go straight through.
 - ⚙️ **Menu bar app** with a settings window and live preview, and **Open at Login**.
-- 🇬🇧 🇩🇪 🇨🇳 English, German and Simplified Chinese.
+- 🇬🇧 🇩🇪 🇨🇳 English, German and Simplified Chinese (translated by
+  [@WDMoonMoonBird](https://github.com/WDMoonMoonBird)).
 
 ## Screenshots
 
@@ -94,7 +109,7 @@ from the actual app.
 2. Open it and drag **Earth Now** onto **Applications**.
 3. Start Earth Now from Applications. A globe appears in your menu bar.
 
-**Requirements:** macOS 13 Ventura or later · Apple Silicon or Intel · about 25 MB.
+**Requirements:** macOS 13 Ventura or later · Apple Silicon or Intel · about 60 MB.
 
 **Windows?** A Windows version is in the works and will follow soon – *Watch › Custom › Releases* on
 this repository to be notified.
