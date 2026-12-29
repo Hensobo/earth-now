@@ -98,7 +98,7 @@ where the big storms are. It's calm, it's real, and it barely touches your batte
 
 | | |
 |---|---|
-| ![Settings](docs/screenshots/desktop-settings.jpg) **Settings** with a live preview | ![Fine-tuning](docs/screenshots/desktop-settings-display.jpg) **Fine-tuning** – framing, clouds and quality |
+| ![Settings](docs/screenshots/desktop-settings.jpg) **Settings** with a live preview | ![Display](docs/screenshots/desktop-settings-display.jpg) **Display** options and the screen saver |
 
 All Earth images are real renders from Earth Now. The app screenshots are taken automatically by CI
 from the actual app.

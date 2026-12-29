@@ -32,6 +32,7 @@
   .menu { position: absolute; top: 32px; width: 250px; padding: 5px; border-radius: 11px;
     background: rgba(40,42,50,.72); backdrop-filter: blur(40px) saturate(1.8); -webkit-backdrop-filter: blur(40px) saturate(1.8);
     border: .5px solid rgba(255,255,255,.18); box-shadow: 0 18px 50px rgba(0,0,0,.55); font-size: 13.5px; }
+  .menushot { position: absolute; top: 32px; width: 290px; border-radius: 11px; border: .5px solid rgba(255,255,255,.18); box-shadow: 0 18px 50px rgba(0,0,0,.55); }
   .item { display: flex; align-items: center; height: 24px; padding: 0 10px 0 22px; border-radius: 5px; position: relative; }
   .item.indent { padding-left: 38px; }
   .item.sel { background: #2f6fde; }
@@ -86,26 +87,17 @@ const folder = (c1, c2) => `<svg viewBox="0 0 62 52"><path d="M3 8a4 4 0 0 1 4-4
 
 function menubar(menuOpen) {
   return `<div class="menubar"><span class="app">Finder</span><span>File</span><span>Edit</span><span>View</span><span>Go</span><span>Window</span><span>Help</span>
-    <div class="right"><div class="status ${menuOpen ? 'on' : ''}">${globe}</div><span>Thu 10 Dec&nbsp;&nbsp;23:38</span></div></div>`;
+    <div class="right"><div class="status ${menuOpen ? 'on' : ''}">${globe}</div><span>Tue 29 Dec&nbsp;&nbsp;20:58</span></div></div>`;
 }
 
+// The menu is the app's own menu, as CI photographs it (docs/screenshots/app/menu-en-dark.png).
 function menu(right) {
-  const it = (t, o = {}) => `<div class="item ${o.indent ? 'indent' : ''} ${o.sel ? 'sel' : ''}">${o.on ? '<span class="check">✓</span>' : ''}${t}${o.kbd ? `<kbd>${o.kbd}</kbd>` : ''}</div>`;
-  return `<div class="menu" style="right:${right}px">
-    ${it('Settings…', { kbd: '⌘,' })}<div class="sep"></div>
-    <div class="header">View</div>
-    ${it('Whole Earth')}${it('Close-up')}${it('Horizon')}${it('Side View', { on: 1 })}
-    ${it('Earth on Left', { indent: 1 })}${it('Earth on Right', { indent: 1, on: 1 })}${it('Far Out')}${it('ISS Chase', { sel: 1 })}${it('Above the ISS')}
-    <div class="sep"></div><div class="header">Motion</div>
-    ${it('Orbit')}${it('Stay Above Place')}${it('Follow the Sun', { on: 1 })}
-    <div class="sep"></div>${it('Open at Login', { on: 1 })}${it('Reload', { kbd: '⌘R' })}
-    <div class="sep"></div>${it('About Earth Now')}${it('Check for Updates…')}${it('Support Earth Now…')}${it('Quit Earth Now', { kbd: '⌘Q' })}
-  </div>`;
+  return `<img class="menushot" style="right:${right}px" src="${root}docs/screenshots/app/menu-en-dark.png">`;
 }
 
 let html = '';
 if (scene === 'menu') {
-  html = `<div class="wall" style="background-image:url(${root}docs/screenshots/views/side-view.jpg)"></div>
+  html = `<div class="wall" style="background-image:url(${root}docs/screenshots/views/whole-earth.jpg)"></div>
     <div class="icons" style="right:auto;left:26px">
       <div class="icon">${folder('#5aa9f0', '#3f8ad6')}Projects</div>
       <div class="icon">${folder('#7cc8a0', '#58ad83')}Photos</div>
