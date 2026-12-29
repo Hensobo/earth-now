@@ -28,7 +28,7 @@ const server = createServer(async (req, res) => {
 const base = `http://localhost:${server.address().port}`;
 
 // The views show live auroras: fetch NOAA's nowcast first and render at its "Observation Time"
-// (the pictures on the site were made with the data of 2026-12-10T22:38Z, rendered at that time):
+// (the pictures on the site were made with the data of 2026-12-29T19:58Z, rendered at that time):
 //   curl https://services.swpc.noaa.gov/json/ovation_aurora_latest.json -o web/tests/fixtures/live-tmp.json
 //   OVATION_TIME=<Observation Time> node design/marketing/render.mjs   (delete live-tmp.json afterwards)
 const views = [
@@ -39,16 +39,17 @@ const views = [
   // side-view and far-out show the ISS orbit as it was at that time (live orbit data from CelesTrak).
   ['side-view', 'motion=fixed&lat=62&lon=-22&zoom=1.25&tilt=20&x=0.55&iss=1&aurora3d=1'],
   ['far-out', 'motion=fixed&lat=45&lon=-60&zoom=0.3&tilt=18&iss=1&aurora3d=0'],
+  ['night-sky', 'motion=fixed&lat=20&lon=60&zoom=0.45&tilt=18&x=0.45&skyLabels=1&iss=0&aurora3d=0'],
+  // A name with a folder goes there instead of views/
+  ['planets/aurora', 'motion=fixed&lat=52&lon=-30&zoom=3.5&pitch=62&heading=0&fov=45&iss=0&aurora3d=1'],
+  // A third entry is a fixed time of its own: a summer noon for bright daylight, auroras off, no NOAA data
+  ['place-day', 'motion=fixed&lat=42&lon=12&zoom=2.0&pitch=30&heading=0&fov=50&tilt=0&iss=0&fx=0', '2026-06-21T10:30:00Z'],
 ];
-// Made by hand with the same settings (and the same NOAA data and time unless noted), not by this script:
-//   planets/aurora.jpg     lat=52&lon=-30&zoom=3.5&pitch=62&heading=0&fov=45&iss=0&aurora3d=1
+// Made by hand, not by this script:
 //   planets/iss-chase.jpg  motion=iss-chase, live orbit data from CelesTrak
 //   planets/iss-above.jpg  motion=iss-above, live orbit data from CelesTrak
 //   planets/iss-orbit.jpg  motion=fixed&lat=10&lon=120&zoom=0.62&tilt=18&iss=1&aurora3d=0, live orbit data from CelesTrak
-//   views/place-day.jpg    a summer noon for bright daylight, auroras off: time=2026-06-21T10:30:00Z&lat=42&lon=12&zoom=2.0&pitch=30&heading=0&fov=50&tilt=0&iss=0&fx=0
 //   views/live-clouds.jpg  clouds=live at the moment of rendering (2026-12-10T22:50Z), no time parameter: lat=-30&lon=160&zoom=1.5&tilt=0&y=-0.2&iss=0
-//   views/night-sky.jpg    live NOAA data at the moment of rendering (2026-12-10T19:33Z), no time parameter:
-//                          detail=high&motion=fixed&lat=20&lon=60&zoom=0.45&tilt=18&x=0.45&skyLabels=1&iss=0&aurora3d=0
 
 // Planets: desktop-sized renders and square portraits (for the line-up banner)
 const planetViews = [
@@ -61,7 +62,6 @@ const planetViews = [
   ['neptune', '2026-11-04T21:00:00Z', 'body=neptune&motion=sun&lat=-10&zoom=0.62&tilt=18'],
   ['uranus', '2026-11-04T21:00:00Z', 'body=uranus&motion=sun&lat=20&zoom=0.62&tilt=0'],
   ['mercury', '2026-11-04T21:00:00Z', 'body=mercury&motion=sun&lat=5&zoom=0.62&tilt=18'],
-  ['aurora', '2026-12-21T06:00:00Z', 'body=earth&motion=fixed&lat=62&lon=-95&zoom=1.3&tilt=0&kp=6&iss=0'],
   ['jupiter-aurora', '2026-11-04T21:00:00Z', 'body=jupiter&motion=sun&lat=55&zoom=0.9&tilt=0'],
   ['iss-chase', '2026-11-05T01:20:00Z', 'body=earth&motion=iss-chase'],
   ['iss-above', '2026-11-05T01:05:00Z', 'body=earth&motion=iss-above'],
@@ -94,13 +94,15 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 await mkdir('docs/screenshots/views', { recursive: true });
 
 if (!process.argv.includes('--mockups-only')) {
-  for (const [name, query] of views) {
+  for (const [name, query, ownTime] of views) {
     if (!want(name)) continue;
-    if (!process.env.OVATION_TIME) throw new Error('OVATION_TIME is not set, see the note above the views');
+    if (!ownTime && !process.env.OVATION_TIME) throw new Error('OVATION_TIME is not set, see the note above the views');
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
-    await page.goto(`${base}/web/index.html?clouds=static&hud=0&fps=60&detail=high&ovation=tests/fixtures/live-tmp.json&time=${process.env.OVATION_TIME}&${query}`);
+    await page.goto(ownTime
+      ? `${base}/web/index.html?clouds=static&hud=0&fps=60&detail=high&time=${ownTime}&${query}`
+      : `${base}/web/index.html?clouds=static&hud=0&fps=60&detail=high&ovation=tests/fixtures/live-tmp.json&time=${process.env.OVATION_TIME}&${query}`);
     await page.waitForTimeout(14000);  // camera settles, textures load
-    const png = `docs/screenshots/views/${name}.png`;
+    const png = name.includes('/') ? `docs/screenshots/${name}.png` : `docs/screenshots/views/${name}.png`;
     await page.screenshot({ path: png, timeout: 180000 });
     toJpeg(png);
     await page.close();
